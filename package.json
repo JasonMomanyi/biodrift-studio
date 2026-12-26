@@ -40,7 +40,7 @@
       "main.js",
       "index.html",
       "styles.css",
-      "dist/**",
+      "dist/renderer.bundle.js",
       "node_modules/**",
       "!node_modules/@smartspectra/node-sdk-*/**",
       "!node_modules/@smartspectra/node-sdk/scripts/**",
