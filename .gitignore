@@ -1,0 +1,17 @@
+node_modules/
+dist/
+out/
+.env
+HANDOFF.md
+*.zip
+*.apk
+*.exe
+*.dmg
+*.AppImage
+.DS_Store
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/*.iml

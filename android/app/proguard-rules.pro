@@ -1,0 +1,2 @@
+-keep class com.presagetech.smartspectra.** { *; }
+-dontwarn com.presagetech.smartspectra.**

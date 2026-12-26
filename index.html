@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self' blob:; img-src 'self' data:; media-src 'self' blob: mediastream:;" />
+    <title>CalmSync Focus Gate</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <h1>CalmSync Focus Gate</h1>
+          <p class="sub">Contactless adaptive focus &amp; micro-reset companion</p>
+        </div>
+        <div class="badges">
+          <span id="fps-pill" class="pill">-- fps</span>
+          <span id="state-pill" class="pill">Standby</span>
+          <span id="status-badge" class="pill">UNINITIALIZED</span>
+          <button id="change-key-btn" class="btn-link hidden" type="button">Change key</button>
+        </div>
+      </header>
+
+      <div id="error-banner" class="error-banner hidden" role="alert"></div>
+
+      <section id="consent-gate" class="card consent">
+        <h2>Camera Consent &amp; API Key</h2>
+        <p class="sub">
+          CalmSync reads live breathing signals only while a focus block runs.
+          SDK telemetry is disabled and no video is saved or uploaded by this app.
+        </p>
+        <label class="field">
+          <span>Presage SmartSpectra API Key</span>
+          <input id="api-key-input" type="password" placeholder="Paste your Presage API key" autocomplete="off" />
+        </label>
+        <label class="check-row">
+          <input id="consent-check" type="checkbox" />
+          <span>I understand this is a wellness and focus aid (not medical advice) and consent to live camera sensing.</span>
+        </label>
+        <button id="consent-btn" class="btn primary" type="button" disabled>Continue to Focus Gate</button>
+      </section>
+
+      <section id="workspace" class="grid hidden">
+        <div class="col">
+          <div class="card">
+            <div class="row-between">
+              <span class="label">Focus Block</span>
+              <span id="timer-readout" class="mono">05:00</span>
+            </div>
+            <div class="controls-row">
+              <select id="duration-select" class="select" aria-label="Session duration">
+                <option value="30">30s Quick Check</option>
+                <option value="300" selected>5m Focus Sprint</option>
+                <option value="1500">25m Deep Work</option>
+              </select>
+              <label class="inline-check">
+                <input id="cardio-toggle" type="checkbox" />
+                <span>Cardio</span>
+              </label>
+              <label class="inline-check">
+                <input id="face-toggle" type="checkbox" />
+                <span>Face</span>
+              </label>
+              <label class="inline-check">
+                <input id="chime-toggle" type="checkbox" checked />
+                <span>Chime</span>
+              </label>
+            </div>
+            <div class="field compact">
+              <label class="label" for="camera-select">Camera source</label>
+              <select id="camera-select" class="select">
+                <option value="">Default (Auto exposure lock)</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button id="start-btn" class="btn primary" type="button">Start</button>
+              <button id="stop-btn" class="btn" type="button" disabled>Stop</button>
+              <button id="reset-btn" class="btn" type="button" disabled>Reset</button>
+            </div>
+          </div>
+
+          <div class="card pacer-card">
+            <div id="breath-ring" class="ring" aria-live="polite">
+              <div class="ring-core">
+                <span id="breath-phase" class="phase">Ready</span>
+                <strong id="br-readout" class="big-val">--</strong>
+                <span class="unit">BR/min</span>
+              </div>
+            </div>
+            <p id="coach-tip" class="tip">Start a block to calibrate your breathing baseline.</p>
+          </div>
+
+          <div class="card">
+            <div class="row-between">
+              <span class="label">Camera Preview</span>
+              <span id="cam-status" class="muted">Off</span>
+            </div>
+            <div class="video-box">
+              <video id="preview" autoplay muted playsinline></video>
+              <span id="video-placeholder" class="muted">Preview starts when you click Start</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="stats-row">
+            <div class="card stat">
+              <span class="label">Breathing</span>
+              <strong id="stat-br" class="stat-val">-- BR/m</strong>
+            </div>
+            <div class="card stat">
+              <span class="label">Heart Rate</span>
+              <strong id="stat-hr" class="stat-val">-- BPM</strong>
+            </div>
+            <div class="card stat">
+              <span class="label">Avg / Range</span>
+              <strong id="stat-avg" class="stat-val">--</strong>
+            </div>
+            <div class="card stat">
+              <span class="label">Flow Score</span>
+              <strong id="stat-score" class="stat-val">--</strong>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row-between">
+              <span class="label">Breathing Rate Trend</span>
+              <span id="samples-readout" class="muted">0 samples · 30s window</span>
+            </div>
+            <canvas id="br-spark" class="spark" width="560" height="145"></canvas>
+          </div>
+
+          <div class="card">
+            <div class="row-between">
+              <span class="label">Plethysmograph Wave</span>
+              <span class="muted">Live</span>
+            </div>
+            <canvas id="pleth-spark" class="spark" width="560" height="145"></canvas>
+          </div>
+
+          <div class="card">
+            <div class="row-between">
+              <span class="label">Session Summary</span>
+              <span id="summary-badge" class="pill">Idle</span>
+            </div>
+            <p id="summary-text" class="sub">Complete a block to view your focus and breathing summary.</p>
+          </div>
+
+          <div class="card">
+            <div class="row-between">
+              <span class="label">Recent Sessions</span>
+              <button id="clear-history-btn" class="btn-link" type="button">Clear</button>
+            </div>
+            <ul id="history-list" class="history-list">
+              <li class="muted">No completed sessions yet.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>Wellness &amp; focus aid only — not for medical diagnosis.</span>
+        <span>Telemetry opt-out enabled · Local key storage</span>
+      </footer>
+    </main>
+
+    <script src="dist/renderer.bundle.js"></script>
+  </body>
+</html>
