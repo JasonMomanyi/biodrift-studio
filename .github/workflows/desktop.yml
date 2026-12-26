@@ -1,4 +1,4 @@
-name: Build Desktop Apps
+name: Build BioDrift Desktop
 
 on:
   push:
@@ -22,17 +22,17 @@ jobs:
           - os_label: windows-x64
             runner: windows-latest
             script: dist:win
-            artifact_name: calmsync-windows-exe
+            artifact_name: biodrift-windows-exe
             glob: dist/*.exe
           - os_label: macos-arm64
             runner: macos-latest
             script: dist:mac
-            artifact_name: calmsync-macos-dmg
+            artifact_name: biodrift-macos-dmg
             glob: dist/*.dmg
           - os_label: linux-x64
             runner: ubuntu-latest
             script: dist:linux
-            artifact_name: calmsync-linux-appimage
+            artifact_name: biodrift-linux-appimage
             glob: dist/*.AppImage
 
     steps:
@@ -48,7 +48,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build renderer and package app
+      - name: Build renderer, preload, and package app
         run: npm run ${{ matrix.script }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false

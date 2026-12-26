@@ -1,12 +1,12 @@
 {
-  "name": "calmsync-focus-gate",
+  "name": "biodrift-studio",
   "version": "1.0.0",
   "private": true,
-  "description": "Adaptive contactless focus and micro-reset companion powered by Presage SmartSpectra.",
+  "description": "BioDrift: warm editorial bio-adaptive studio, breath-synced drift game, and local AI coach.",
   "author": "JasonMomanyi",
   "main": "main.js",
   "scripts": {
-    "build": "esbuild renderer.js --bundle --outfile=dist/renderer.bundle.js --platform=browser --format=iife --minify --log-level=warning",
+    "build": "esbuild renderer.js --bundle --outfile=dist/renderer.bundle.js --platform=browser --format=iife --minify --log-level=warning && esbuild preload.js --bundle --outfile=dist/preload.bundle.js --platform=node --external:electron --minify --log-level=warning",
     "start": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --x64 --publish never",
     "dist:mac": "npm run build && electron-builder --mac --arm64 --publish never",
@@ -33,14 +33,15 @@
     "minimatch@^9.0.0 || ^10.0.0": "11.0.1"
   },
   "build": {
-    "appId": "com.jason.calmsync-focus-gate",
-    "productName": "CalmSync Focus Gate",
+    "appId": "com.jason.biodrift-studio",
+    "productName": "BioDrift",
     "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
     "files": [
       "main.js",
       "index.html",
       "styles.css",
       "dist/renderer.bundle.js",
+      "dist/preload.bundle.js",
       "node_modules/**",
       "!node_modules/@smartspectra/node-sdk-*/**",
       "!node_modules/@smartspectra/node-sdk/scripts/**",
@@ -74,7 +75,7 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSCameraUsageDescription": "CalmSync Focus Gate needs camera access for contactless breathing guidance."
+        "NSCameraUsageDescription": "BioDrift uses your camera for on-device breathing pacing and adaptive focus."
       },
       "extraResources": [
         {

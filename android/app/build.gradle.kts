@@ -16,11 +16,11 @@ val presageApiKey = (localProps.getProperty("PRESAGE_API_KEY") ?: System.getenv(
     .replace("\"", "\\\"")
 
 android {
-    namespace = "com.jason.calmsync"
+    namespace = "com.jason.biodrift"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.jason.calmsync"
+        applicationId = "com.jason.biodrift"
         minSdk = 28
         targetSdk = 36
         versionCode = 1

@@ -4,166 +4,200 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self' blob:; img-src 'self' data:; media-src 'self' blob: mediastream:;" />
-    <title>CalmSync Focus Gate</title>
+    <title>BioDrift Studio</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="shell">
-      <header class="topbar">
-        <div>
-          <h1>CalmSync Focus Gate</h1>
-          <p class="sub">Contactless adaptive focus &amp; micro-reset companion</p>
+    <div class="paper-shell">
+      <header class="masthead">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <div>
+            <h1>BioDrift</h1>
+            <p class="tagline">Bio-adaptive focus studio, calm game &amp; offline coach</p>
+          </div>
         </div>
-        <div class="badges">
-          <span id="fps-pill" class="pill">-- fps</span>
-          <span id="state-pill" class="pill">Standby</span>
-          <span id="status-badge" class="pill">UNINITIALIZED</span>
-          <button id="change-key-btn" class="btn-link hidden" type="button">Change key</button>
+
+        <nav class="tab-bar" role="tablist" aria-label="Workspace views">
+          <button class="tab-btn active" data-tab="studio" type="button" role="tab" aria-selected="true">Studio</button>
+          <button class="tab-btn" data-tab="drift" type="button" role="tab" aria-selected="false">Pulse Drift</button>
+          <button class="tab-btn" data-tab="coach" type="button" role="tab" aria-selected="false">Coach &amp; Log</button>
+        </nav>
+
+        <div class="status-cluster">
+          <span id="engine-chip" class="chip">Local Optical Ready</span>
+          <span id="mood-chip" class="chip sage">Settled</span>
         </div>
       </header>
 
-      <div id="error-banner" class="error-banner hidden" role="alert"></div>
+      <div id="notice-strip" class="notice hidden" role="status"></div>
 
-      <section id="consent-gate" class="card consent">
-        <h2>Camera Consent &amp; API Key</h2>
-        <p class="sub">
-          CalmSync reads live breathing signals only while a focus block runs.
-          SDK telemetry is disabled and no video is saved or uploaded by this app.
-        </p>
-        <label class="field">
-          <span>Presage SmartSpectra API Key</span>
-          <input id="api-key-input" type="password" placeholder="Paste your Presage API key" autocomplete="off" />
-        </label>
-        <label class="check-row">
-          <input id="consent-check" type="checkbox" />
-          <span>I understand this is a wellness and focus aid (not medical advice) and consent to live camera sensing.</span>
-        </label>
-        <button id="consent-btn" class="btn primary" type="button" disabled>Continue to Focus Gate</button>
-      </section>
+      <main class="view-area">
+        <section id="tab-studio" class="tab-panel active">
+          <div class="studio-grid">
+            <article class="sheet reading-stage" id="reading-stage">
+              <div class="stage-top">
+                <div class="mode-pills" role="group" aria-label="Session preset">
+                  <button class="pill-btn active" data-preset="reading" type="button">Deep Reading</button>
+                  <button class="pill-btn" data-preset="sprint" type="button">Calm Sprint</button>
+                  <button class="pill-btn" data-preset="reset" type="button">Posture Reset</button>
+                </div>
+                <span id="session-clock" class="mono-num">02:00</span>
+              </div>
 
-      <section id="workspace" class="grid hidden">
-        <div class="col">
-          <div class="card">
-            <div class="row-between">
-              <span class="label">Focus Block</span>
-              <span id="timer-readout" class="mono">05:00</span>
-            </div>
-            <div class="controls-row">
-              <select id="duration-select" class="select" aria-label="Session duration">
-                <option value="30">30s Quick Check</option>
-                <option value="300" selected>5m Focus Sprint</option>
-                <option value="1500">25m Deep Work</option>
-              </select>
-              <label class="inline-check">
-                <input id="cardio-toggle" type="checkbox" />
-                <span>Cardio</span>
-              </label>
-              <label class="inline-check">
-                <input id="face-toggle" type="checkbox" />
-                <span>Face</span>
-              </label>
-              <label class="inline-check">
-                <input id="chime-toggle" type="checkbox" checked />
-                <span>Chime</span>
-              </label>
-            </div>
-            <div class="field compact">
-              <label class="label" for="camera-select">Camera source</label>
-              <select id="camera-select" class="select">
-                <option value="">Default (Auto exposure lock)</option>
-              </select>
-            </div>
-            <div class="btn-row">
-              <button id="start-btn" class="btn primary" type="button">Start</button>
-              <button id="stop-btn" class="btn" type="button" disabled>Stop</button>
-              <button id="reset-btn" class="btn" type="button" disabled>Reset</button>
-            </div>
+              <div class="stage-body">
+                <p id="stage-kicker" class="kicker">ADAPTIVE READING SURFACE</p>
+                <h2 id="stage-heading" class="stage-title">Let your eyes settle into the line ahead.</h2>
+                <p id="stage-copy" class="stage-copy">
+                  As live camera sensing tracks your cadence, this reading sheet automatically adjusts its
+                  line spacing, warmth, and tempo bar so faster breathing gently widens the page and slows you down.
+                </p>
+
+                <div class="tempo-track" aria-label="Adaptive breath tempo bar">
+                  <div id="tempo-fill" class="tempo-fill"></div>
+                  <span id="tempo-caption" class="tempo-label">Press Start Camera to adapt live</span>
+                </div>
+              </div>
+
+              <div class="metrics-strip">
+                <div class="metric-tile">
+                  <span class="kicker">CADENCE</span>
+                  <strong id="m-br" class="metric-num">--</strong>
+                  <span class="unit">breaths/min</span>
+                </div>
+                <div class="metric-tile">
+                  <span class="kicker">PULSE</span>
+                  <strong id="m-hr" class="metric-num">--</strong>
+                  <span class="unit">bpm</span>
+                </div>
+                <div class="metric-tile">
+                  <span class="kicker">STEADINESS</span>
+                  <strong id="m-steady" class="metric-num">--</strong>
+                  <span class="unit">score</span>
+                </div>
+                <div class="metric-tile">
+                  <span class="kicker">FRAME RATE</span>
+                  <strong id="m-fps" class="metric-num">--</strong>
+                  <span class="unit">fps</span>
+                </div>
+              </div>
+            </article>
+
+            <aside class="side-stack">
+              <div class="sheet cam-card">
+                <div class="row-between">
+                  <span class="kicker">LIVE SENSOR</span>
+                  <span id="sensor-state" class="muted-text">Standby</span>
+                </div>
+                <div class="cam-frame">
+                  <video id="preview" autoplay muted playsinline></video>
+                  <span id="cam-placeholder" class="cam-empty">Camera runs strictly on-device</span>
+                </div>
+                <select id="camera-select" class="field-select" aria-label="Choose camera">
+                  <option value="">Default camera</option>
+                </select>
+                <div class="action-pair">
+                  <button id="start-btn" class="btn-primary" type="button">Start Camera</button>
+                  <button id="stop-btn" class="btn-outline" type="button" disabled>Stop</button>
+                </div>
+                <p id="privacy-line" class="micro-copy">
+                  Zero video saved or uploaded. Starts in Local Optical mode offline, and upgrades to Presage SmartSpectra automatically when configured in environment.
+                </p>
+              </div>
+
+              <div class="sheet trend-card">
+                <div class="row-between">
+                  <span class="kicker">CADENCE TRACE</span>
+                  <span id="sample-meta" class="muted-text">0 pts</span>
+                </div>
+                <canvas id="studio-wave" class="wave-canvas" width="380" height="120"></canvas>
+                <div id="live-insight" class="insight-box">
+                  Start a session or jump into <strong>Pulse Drift</strong> to play with your breath rhythm.
+                </div>
+              </div>
+            </aside>
           </div>
+        </section>
 
-          <div class="card pacer-card">
-            <div id="breath-ring" class="ring" aria-live="polite">
-              <div class="ring-core">
-                <span id="breath-phase" class="phase">Ready</span>
-                <strong id="br-readout" class="big-val">--</strong>
-                <span class="unit">BR/min</span>
+        <section id="tab-drift" class="tab-panel">
+          <div class="drift-layout">
+            <div class="sheet game-sheet">
+              <div class="stage-top">
+                <div>
+                  <p class="kicker">BIO-RESPONSIVE MINI-GAME</p>
+                  <h2 class="game-title">Pulse Drift</h2>
+                </div>
+                <div class="game-hud">
+                  <div class="hud-item"><span class="kicker">SCORE</span><strong id="g-score" class="mono-num">0</strong></div>
+                  <div class="hud-item"><span class="kicker">BEST</span><strong id="g-best" class="mono-num">0</strong></div>
+                  <div class="hud-item"><span class="kicker">FLOW</span><strong id="g-mult" class="mono-num">x1</strong></div>
+                </div>
+              </div>
+
+              <canvas id="drift-canvas" class="drift-canvas" width="760" height="390"></canvas>
+
+              <div class="game-controls">
+                <button id="game-start-btn" class="btn-primary" type="button">Play 45s Round</button>
+                <button id="game-stop-btn" class="btn-outline" type="button" disabled>End Round</button>
+                <span id="game-hint" class="muted-text">Move mouse or use Left/Right arrows to catch sage orbs. Calm breathing widens targets and raises multiplier.</span>
               </div>
             </div>
-            <p id="coach-tip" class="tip">Start a block to calibrate your breathing baseline.</p>
           </div>
+        </section>
 
-          <div class="card">
-            <div class="row-between">
-              <span class="label">Camera Preview</span>
-              <span id="cam-status" class="muted">Off</span>
-            </div>
-            <div class="video-box">
-              <video id="preview" autoplay muted playsinline></video>
-              <span id="video-placeholder" class="muted">Preview starts when you click Start</span>
-            </div>
+        <section id="tab-coach" class="tab-panel">
+          <div class="coach-grid">
+            <article class="sheet coach-card">
+              <div class="row-between">
+                <div>
+                  <p class="kicker">OFFLINE AI COACH</p>
+                  <h2 class="game-title">Ask BioDrift</h2>
+                </div>
+                <span id="llm-badge" class="chip">Built-in Coach</span>
+              </div>
+
+              <div id="coach-thread" class="coach-thread">
+                <div class="bubble bot">
+                  Hi — I analyze your cadence, steadiness, and Pulse Drift scores locally on your device. If Ollama is running locally (for example <code>qwen2.5:0.5b</code> or <code>llama3.2:1b</code>), I switch to it automatically with zero API keys.
+                </div>
+              </div>
+
+              <div class="quick-prompts">
+                <button class="pill-btn quick-q" data-q="How steady was my last session?" type="button">Last session summary</button>
+                <button class="pill-btn quick-q" data-q="What should I do to calm down in 2 minutes?" type="button">2-minute reset</button>
+                <button class="pill-btn quick-q" data-q="How can I improve my Pulse Drift score?" type="button">Game tip</button>
+              </div>
+
+              <form id="coach-form" class="coach-input-row">
+                <input id="coach-input" class="field-input" type="text" placeholder="Ask about your rhythm, focus, or break timing..." autocomplete="off" />
+                <button class="btn-primary" type="submit">Ask</button>
+              </form>
+            </article>
+
+            <aside class="sheet journal-card">
+              <div class="row-between">
+                <div>
+                  <p class="kicker">SESSION JOURNAL</p>
+                  <h2 class="game-title">History</h2>
+                </div>
+                <div class="btn-inline">
+                  <button id="export-csv-btn" class="btn-outline compact" type="button">Export CSV</button>
+                  <button id="clear-log-btn" class="btn-outline compact" type="button">Clear</button>
+                </div>
+              </div>
+              <div id="journal-list" class="journal-list">
+                <p class="muted-text">No sessions logged yet. Complete a reading block or Pulse Drift round.</p>
+              </div>
+            </aside>
           </div>
-        </div>
+        </section>
+      </main>
 
-        <div class="col">
-          <div class="stats-row">
-            <div class="card stat">
-              <span class="label">Breathing</span>
-              <strong id="stat-br" class="stat-val">-- BR/m</strong>
-            </div>
-            <div class="card stat">
-              <span class="label">Heart Rate</span>
-              <strong id="stat-hr" class="stat-val">-- BPM</strong>
-            </div>
-            <div class="card stat">
-              <span class="label">Avg / Range</span>
-              <strong id="stat-avg" class="stat-val">--</strong>
-            </div>
-            <div class="card stat">
-              <span class="label">Flow Score</span>
-              <strong id="stat-score" class="stat-val">--</strong>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="row-between">
-              <span class="label">Breathing Rate Trend</span>
-              <span id="samples-readout" class="muted">0 samples · 30s window</span>
-            </div>
-            <canvas id="br-spark" class="spark" width="560" height="145"></canvas>
-          </div>
-
-          <div class="card">
-            <div class="row-between">
-              <span class="label">Plethysmograph Wave</span>
-              <span class="muted">Live</span>
-            </div>
-            <canvas id="pleth-spark" class="spark" width="560" height="145"></canvas>
-          </div>
-
-          <div class="card">
-            <div class="row-between">
-              <span class="label">Session Summary</span>
-              <span id="summary-badge" class="pill">Idle</span>
-            </div>
-            <p id="summary-text" class="sub">Complete a block to view your focus and breathing summary.</p>
-          </div>
-
-          <div class="card">
-            <div class="row-between">
-              <span class="label">Recent Sessions</span>
-              <button id="clear-history-btn" class="btn-link" type="button">Clear</button>
-            </div>
-            <ul id="history-list" class="history-list">
-              <li class="muted">No completed sessions yet.</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <footer class="footer">
-        <span>Wellness &amp; focus aid only — not for medical diagnosis.</span>
-        <span>Telemetry opt-out enabled · Local key storage</span>
+      <footer class="foot">
+        <span>BioDrift Wellness &amp; Performance Studio — not medical advice.</span>
+        <span id="ollama-note">Local inference ready · Zero keys stored in source</span>
       </footer>
-    </main>
+    </div>
 
     <script src="dist/renderer.bundle.js"></script>
   </body>
