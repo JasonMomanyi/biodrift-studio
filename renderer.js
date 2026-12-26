@@ -81,6 +81,8 @@ const els = {
     sensorState: $('sensor-state'),
     preview: $('preview'),
     camPlaceholder: $('cam-placeholder'),
+    studioProgressFill: $('studio-progress-fill'),
+    studioProgressLabel: $('studio-progress-label'),
     cameraSelect: $('camera-select'),
     startBtn: $('start-btn'),
     stopBtn: $('stop-btn'),
@@ -94,6 +96,11 @@ const els = {
     gameBest: $('g-best'),
     gameMult: $('g-mult'),
     gameHint: $('game-hint'),
+    labPreview: $('lab-preview'),
+    labCamPlaceholder: $('lab-cam-placeholder'),
+    labProgressPct: $('lab-progress-pct'),
+    labProgressFill: $('lab-progress-fill'),
+    labProgressText: $('lab-progress-text'),
     labCamBtn: $('lab-cam-btn'),
     labScanBtn: $('lab-scan-btn'),
     labBlinks: $('lab-blinks'),
@@ -165,6 +172,7 @@ const state = {
     tempoAnimId: null,
     lastReportText: '',
     lastScan: null,
+    scanRunning: false,
     bodyMetrics: null,
     game: {
         active: false,
@@ -223,10 +231,10 @@ function openReport(report) {
     }
     els.reportAdvice.textContent = report.advice || 'Keep building steady daily wellness habits.';
     state.lastReportText = [
-        `BioDrift Report — ${report.title}`,
+        `BioDrift Report | ${report.title}`,
         `${report.kind} (${report.when})`,
         ...(report.metrics || []).map((m) => `${m.label}: ${m.value}`),
-        ...(report.findings || []).map((f) => `- ${f}`),
+        ...(report.findings || []).map((f) => `* ${f}`),
         `Advice: ${report.advice || ''}`,
         'Note: Wellness estimate only, not medical advice.',
     ].join('\n');
@@ -307,7 +315,7 @@ function updateAdaptation() {
         els.stage.classList.add('state-warm');
         els.stage.classList.remove('state-calm');
         els.stageCopy.style.lineHeight = '1.9';
-        els.liveInsight.textContent = 'Cadence elevated. Page spacing widened automatically — try a Quick Reset.';
+        els.liveInsight.textContent = 'Cadence elevated. Page spacing widened automatically. Try a Quick Reset.';
     }
 }
 
@@ -644,10 +652,12 @@ async function startCamera() {
     state.prevBlinkDetected = false;
     state.lastBlinkTs = -1;
     state.prevEyeLuma = null;
-    els.mBr.textContent = '--';
-    els.mHr.textContent = '--';
-    els.mSteady.textContent = '--';
-    els.mFps.textContent = '--';
+    els.mBr.textContent = '0';
+    els.mHr.textContent = '0';
+    els.mSteady.textContent = '0';
+    els.mFps.textContent = '0';
+    els.studioProgressFill.style.width = '0%';
+    els.studioProgressLabel.textContent = 'Session progress: 0%';
     els.startBtn.disabled = true;
     els.stopBtn.disabled = false;
     els.labCamBtn.textContent = 'Stop Camera';
@@ -664,13 +674,16 @@ async function startCamera() {
         els.preview.srcObject = stream;
         els.camPlaceholder.classList.add('hidden');
         els.preview.play().catch(() => {});
+        els.labPreview.srcObject = stream;
+        els.labCamPlaceholder.classList.add('hidden');
+        els.labPreview.play().catch(() => {});
         refreshCameras();
 
         if (state.hasPresage && state.apiKey) {
             try {
                 await startPresageSdk(stream);
             } catch {
-                showNotice('Presage offline — using Local Optical mode.');
+                showNotice('Presage offline. Using Local Optical mode.');
                 startLocalOptical();
             }
         } else {
@@ -678,10 +691,14 @@ async function startCamera() {
         }
 
         const preset = PRESETS[state.preset] || PRESETS.reading;
-        state.sessionEndMs = Date.now() + preset.seconds * 1000;
+        const totalSec = preset.seconds;
+        state.sessionEndMs = Date.now() + totalSec * 1000;
         startTempoLoop();
         state.clockTimer = setInterval(() => {
-            const left = (state.sessionEndMs - Date.now()) / 1000;
+            const left = Math.max(0, (state.sessionEndMs - Date.now()) / 1000);
+            const pct = Math.round(Math.max(0, Math.min(100, ((totalSec - left) / totalSec) * 100)));
+            els.studioProgressFill.style.width = `${pct}%`;
+            els.studioProgressLabel.textContent = `Session progress: ${pct}%`;
             els.sessionClock.textContent = fmtTime(left);
             if (left <= 0) stopCamera(true);
         }, 250);
@@ -720,6 +737,10 @@ function stopCamera(showReport = false) {
     }
     els.preview.srcObject = null;
     els.camPlaceholder.classList.remove('hidden');
+    els.labPreview.srcObject = null;
+    els.labCamPlaceholder.classList.remove('hidden');
+    els.studioProgressFill.style.width = showReport ? '100%' : '0%';
+    els.studioProgressLabel.textContent = showReport ? 'Session progress: 100%' : 'Session progress: 0%';
     els.startBtn.disabled = false;
     els.stopBtn.disabled = true;
     els.labCamBtn.textContent = 'Start Camera';
@@ -728,13 +749,13 @@ function stopCamera(showReport = false) {
     if (wasRunning && showReport) {
         const st = computeSteadiness();
         const report = saveJournalReport({
-            title: `Studio · ${state.preset === 'reset' ? 'Quick Reset' : state.preset === 'sprint' ? 'Calm Sprint' : 'Deep Reading'}`,
+            title: `Studio | ${state.preset === 'reset' ? 'Quick Reset' : state.preset === 'sprint' ? 'Calm Sprint' : 'Deep Reading'}`,
             kind: 'Breathing & Focus Session',
             summary: st ? `Avg ${st.avg.toFixed(1)} BR/m · Steadiness ${st.score}` : 'Session completed',
             score: st ? st.score : 65,
             metrics: [
-                { label: 'Avg Cadence', value: st ? `${st.avg.toFixed(1)} BR/m` : '--' },
-                { label: 'Steadiness', value: st ? `${st.score}/100` : '--' },
+                { label: 'Avg Cadence', value: st ? `${st.avg.toFixed(1)} BR/m` : 'Pending' },
+                { label: 'Steadiness', value: st ? `${st.score}/100` : 'Pending' },
                 { label: 'Blinks', value: String(state.blinkCount) },
             ],
             findings: [
@@ -786,135 +807,171 @@ function samplePatch(ctx, x, y, w, h) {
     return { r: r / n, g: g / n, b: b / n, luma: lumaSum / n, redRatio: redRatioSum / n, data, w, h };
 }
 
-function runOpticalScan() {
-    const video = els.preview;
-    if (!video || !video.videoWidth) {
-        showNotice('Start the camera first so Camera Lab can capture a single in-memory frame.');
-        return;
-    }
+function setLabProgress(pct, text) {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    els.labProgressFill.style.width = `${clamped}%`;
+    els.labProgressPct.textContent = `${clamped}%`;
+    if (text) els.labProgressText.textContent = text;
+}
 
-    const cw = 192;
-    const ch = 144;
-    const canvas = document.createElement('canvas');
-    canvas.width = cw;
-    canvas.height = ch;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(video, 0, 0, cw, ch);
+async function runOpticalScan() {
+    if (state.scanRunning) return;
+    state.scanRunning = true;
+    els.labScanBtn.disabled = true;
+    showNotice('');
 
-    const eyeBand = samplePatch(ctx, 60, 44, 72, 18);
-    const skin = samplePatch(ctx, 68, 64, 56, 36);
-    const crown = samplePatch(ctx, 56, 8, 80, 26);
-    const jaw = samplePatch(ctx, 68, 102, 56, 26);
-    const leftHalf = samplePatch(ctx, 48, 36, 48, 72);
-    const rightHalf = samplePatch(ctx, 96, 36, 48, 72);
-
-    const lab = rgbToLab(skin.r, skin.g, skin.b);
-    const ita = Math.atan2(lab.L - 50, lab.b || 0.01) * (180 / Math.PI);
-    const skinTone = ita > 55 ? 'Very Light' : ita > 41 ? 'Light' : ita > 28 ? 'Intermediate' : ita > 10 ? 'Tan' : ita > -30 ? 'Brown' : 'Deep';
-    const melaninPct = Math.round(Math.max(8, Math.min(95, 100 - lab.L)));
-
-    const aVals = [];
-    for (let i = 0; i < skin.data.length; i += 4) {
-        const px = rgbToLab(skin.data[i], skin.data[i + 1], skin.data[i + 2]);
-        aVals.push(px.a);
-    }
-    const medA = aVals.slice().sort((x, y) => x - y)[Math.floor(aVals.length / 2)] || lab.a;
-    let redClusters = 0;
-    for (const a of aVals) {
-        if (a - medA > 7.5) redClusters += 1;
-    }
-    const blemishPct = Math.round((redClusters / aVals.length) * 1000) / 10;
-
-    let gradSum = 0;
-    for (let y = 1; y < skin.h - 1; y++) {
-        for (let x = 1; x < skin.w - 1; x++) {
-            const idx = (y * skin.w + x) * 4;
-            const gx = Math.abs(skin.data[idx + 4] - skin.data[idx - 4]);
-            const gy = Math.abs(skin.data[idx + skin.w * 4] - skin.data[idx - skin.w * 4]);
-            gradSum += gx + gy;
+    try {
+        if (!state.running) {
+            setLabProgress(10, 'Starting camera for optical scan...');
+            await startCamera();
         }
-    }
-    const avgGrad = gradSum / ((skin.w - 2) * (skin.h - 2));
-    const smoothness = Math.round(Math.max(15, Math.min(98, 100 - avgGrad * 1.15)));
-    const textureLabel = smoothness >= 75 ? 'Clear / Smooth' : smoothness >= 55 ? 'Balanced' : 'Textured / Rough';
-
-    const eyeTone = eyeBand.luma < 65 ? 'Shadowed' : eyeBand.luma > 180 ? 'High glare' : eyeBand.luma > 130 ? 'Light / Bright' : 'Medium / Deep';
-    const vesselHint = eyeBand.redRatio > 1.28 ? 'Elevated redness' : eyeBand.redRatio > 1.14 ? 'Mild redness' : 'Low redness';
-    const mins = state.startedAtMs > 0 ? Math.max(0.1, (Date.now() - state.startedAtMs) / 60000) : 0.25;
-    const blinkRate = Math.round(state.blinkCount / mins);
-    const eyeReport = blinkRate < 8 ? 'Dry-eye break suggested' : vesselHint === 'Elevated redness' ? 'Rest & check lighting' : 'Comfortable appearance';
-
-    const hairThreshold = skin.luma * 0.68;
-    const darkRatio = (patch) => {
-        let dark = 0;
-        for (let i = 0; i < patch.data.length; i += 4) {
-            const l = 0.299 * patch.data[i] + 0.587 * patch.data[i + 1] + 0.114 * patch.data[i + 2];
-            if (l < hairThreshold) dark += 1;
+        const waitStart = Date.now();
+        while (state.running && (!els.preview.videoWidth || !els.preview.videoHeight) && Date.now() - waitStart < 3000) {
+            await new Promise((r) => setTimeout(r, 120));
         }
-        return Math.round((dark / (patch.w * patch.h)) * 100);
-    };
+        const video = els.preview;
+        if (!video || !video.videoWidth) {
+            setLabProgress(0, 'Camera unavailable. Check camera access and try again.');
+            return;
+        }
 
-    const headHairPct = darkRatio(crown);
-    const browHairPct = darkRatio(eyeBand);
-    const jawHairPct = darkRatio(jaw);
-    const hairColor = crown.luma < 52 ? 'Black / Deep' : crown.luma < 95 ? 'Dark Brown' : crown.luma < 145 ? 'Medium / Warm' : 'Light / Gray';
-    const hairLength = jawHairPct > 45 && crown.luma < skin.luma * 0.8 ? 'Long / Full' : headHairPct > 35 ? 'Short–Medium' : 'Short / Receding view';
+        const steps = [
+            { pct: 25, msg: 'Checking eye brightness and blink rate...' },
+            { pct: 55, msg: 'Sampling skin tone (ITA°) and texture smoothness...' },
+            { pct: 82, msg: 'Measuring hair coverage and head symmetry...' },
+            { pct: 100, msg: 'Scan complete. Opening After Activity Report...' },
+        ];
+        for (const step of steps) {
+            setLabProgress(step.pct, step.msg);
+            await new Promise((r) => setTimeout(r, 550));
+        }
 
-    const symDiff = Math.abs(leftHalf.luma - rightHalf.luma);
-    const symmetryPct = Math.round(Math.max(55, Math.min(99, 100 - symDiff * 0.9)));
-    const headShape = symmetryPct >= 88 ? 'Balanced / Oval' : symDiff > 18 ? 'Tilted / Uneven light' : 'Slightly asymmetric';
+        const cw = 192;
+        const ch = 144;
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(video, 0, 0, cw, ch);
 
-    const bmiVal = state.bodyMetrics?.bmi || null;
-    const headFatHint = bmiVal == null
-        ? 'Enter Body Lab height/weight for context'
-        : bmiVal < 18.5
-            ? 'Low overall body mass'
-            : bmiVal < 25
-                ? 'Typical healthy range'
-                : 'General fat-loss & low-sodium habits help';
+        const eyeBand = samplePatch(ctx, 60, 44, 72, 18);
+        const skin = samplePatch(ctx, 68, 64, 56, 36);
+        const crown = samplePatch(ctx, 56, 8, 80, 26);
+        const jaw = samplePatch(ctx, 68, 102, 56, 26);
+        const leftHalf = samplePatch(ctx, 48, 36, 48, 72);
+        const rightHalf = samplePatch(ctx, 96, 36, 48, 72);
 
-    updateBlinkUi();
-    els.labEyeColor.textContent = eyeTone;
-    els.labVessel.textContent = vesselHint;
-    els.labEyeReport.textContent = eyeReport;
-    els.labSkinTone.textContent = `${skinTone} (${Math.round(ita)}°)`;
-    els.labMelanin.textContent = `${melaninPct}% est.`;
-    els.labAcne.textContent = `${blemishPct}% redness`;
-    els.labTexture.textContent = `${textureLabel} (${smoothness}%)`;
-    els.labSkinRec.textContent = blemishPct > 12
-        ? 'Higher visual redness detected — use gentle cleansing, hydration, and consult a dermatologist if persistent.'
-        : 'Moderate/even appearance under current light. Daily SPF and hydration support clarity.';
+        const lab = rgbToLab(skin.r, skin.g, skin.b);
+        const ita = Math.atan2(lab.L - 50, lab.b || 0.01) * (180 / Math.PI);
+        const skinTone = ita > 55 ? 'Very Light' : ita > 41 ? 'Light' : ita > 28 ? 'Intermediate' : ita > 10 ? 'Tan' : ita > -30 ? 'Brown' : 'Deep';
+        const melaninPct = Math.round(Math.max(8, Math.min(95, 100 - lab.L)));
 
-    els.labHairTone.textContent = `${hairColor} · ${hairLength}`;
-    els.labHairDist.textContent = `${headHairPct}% / ${browHairPct}% / ${jawHairPct}%`;
-    els.labHeadSym.textContent = `${headShape} (${symmetryPct}%)`;
-    els.labHeadFat.textContent = headFatHint;
-    els.labHairNote.textContent = 'DNA / genetic material cannot be detected from a webcam (requires lab testing). Facial fullness reflects hydration, sleep, genetics, and overall body fat.';
+        const aVals = [];
+        for (let i = 0; i < skin.data.length; i += 4) {
+            const px = rgbToLab(skin.data[i], skin.data[i + 1], skin.data[i + 2]);
+            aVals.push(px.a);
+        }
+        const medA = aVals.slice().sort((x, y) => x - y)[Math.floor(aVals.length / 2)] || lab.a;
+        let redClusters = 0;
+        for (const a of aVals) {
+            if (a - medA > 7.5) redClusters += 1;
+        }
+        const blemishPct = Math.round((redClusters / aVals.length) * 1000) / 10;
 
-    state.lastScan = { skinTone, melaninPct, blemishPct, smoothness, textureLabel, eyeTone, vesselHint, eyeReport, hairColor, symmetryPct, headHairPct, browHairPct, jawHairPct };
+        let gradSum = 0;
+        for (let y = 1; y < skin.h - 1; y++) {
+            for (let x = 1; x < skin.w - 1; x++) {
+                const idx = (y * skin.w + x) * 4;
+                const gx = Math.abs(skin.data[idx + 4] - skin.data[idx - 4]);
+                const gy = Math.abs(skin.data[idx + skin.w * 4] - skin.data[idx - skin.w * 4]);
+                gradSum += gx + gy;
+            }
+        }
+        const avgGrad = gradSum / ((skin.w - 2) * (skin.h - 2));
+        const smoothness = Math.round(Math.max(15, Math.min(98, 100 - avgGrad * 1.15)));
+        const textureLabel = smoothness >= 75 ? 'Clear / Smooth' : smoothness >= 55 ? 'Balanced' : 'Textured / Rough';
 
-    const report = saveJournalReport({
-        title: 'Camera Lab · Optical Scan',
-        kind: 'Eye, Skin & Hair Wellness Check',
-        summary: `Skin ${smoothness}% smooth · Eye ${vesselHint} · Sym ${symmetryPct}%`,
-        score: Math.round((smoothness + symmetryPct) / 2),
-        metrics: [
-            { label: 'Blinks / Rate', value: `${state.blinkCount} (${blinkRate}/m)` },
-            { label: 'Skin Smoothness', value: `${smoothness}%` },
-            { label: 'Melanin Est.', value: `${melaninPct}%` },
-            { label: 'Redness Proxy', value: `${blemishPct}%` },
-            { label: 'Symmetry', value: `${symmetryPct}%` },
-            { label: 'Hair Shade', value: hairColor },
-        ],
-        findings: [
-            `Eye: ${eyeTone}, ${vesselHint} — ${eyeReport}.`,
-            `Skin: ${skinTone} (ITA° ${Math.round(ita)}), ${textureLabel}, ${blemishPct}% localized redness clusters.`,
-            `Hair coverage est.: Head ${headHairPct}%, Brow ${browHairPct}%, Jaw ${jawHairPct}%. Shape: ${headShape}.`,
-            'Genetics/DNA in hair and clinical head fat % cannot be measured by an RGB webcam; lab testing is required.',
-        ],
-        advice: 'Use even front lighting, follow the 20-20-20 eye rest rule, hydrate well, wear daily SPF, and consult a licensed doctor or dermatologist for any real medical concern.',
-    });
-    openReport(report);
+        const eyeTone = eyeBand.luma < 65 ? 'Shadowed' : eyeBand.luma > 180 ? 'High glare' : eyeBand.luma > 130 ? 'Light / Bright' : 'Medium / Deep';
+        const vesselHint = eyeBand.redRatio > 1.28 ? 'Elevated redness' : eyeBand.redRatio > 1.14 ? 'Mild redness' : 'Low redness';
+        const mins = state.startedAtMs > 0 ? Math.max(0.1, (Date.now() - state.startedAtMs) / 60000) : 0.25;
+        const blinkRate = Math.round(state.blinkCount / mins);
+        const eyeReport = blinkRate < 8 ? 'Dry eye break suggested' : vesselHint === 'Elevated redness' ? 'Rest & check lighting' : 'Comfortable appearance';
+
+        const hairThreshold = skin.luma * 0.68;
+        const darkRatio = (patch) => {
+            let dark = 0;
+            for (let i = 0; i < patch.data.length; i += 4) {
+                const l = 0.299 * patch.data[i] + 0.587 * patch.data[i + 1] + 0.114 * patch.data[i + 2];
+                if (l < hairThreshold) dark += 1;
+            }
+            return Math.round((dark / (patch.w * patch.h)) * 100);
+        };
+
+        const headHairPct = darkRatio(crown);
+        const browHairPct = darkRatio(eyeBand);
+        const jawHairPct = darkRatio(jaw);
+        const hairColor = crown.luma < 52 ? 'Black / Deep' : crown.luma < 95 ? 'Dark Brown' : crown.luma < 145 ? 'Medium / Warm' : 'Light / Gray';
+        const hairLength = jawHairPct > 45 && crown.luma < skin.luma * 0.8 ? 'Long / Full' : headHairPct > 35 ? 'Short to Medium' : 'Short / Receding view';
+
+        const symDiff = Math.abs(leftHalf.luma - rightHalf.luma);
+        const symmetryPct = Math.round(Math.max(55, Math.min(99, 100 - symDiff * 0.9)));
+        const headShape = symmetryPct >= 88 ? 'Balanced / Oval' : symDiff > 18 ? 'Tilted / Uneven light' : 'Slightly asymmetric';
+
+        const bmiVal = state.bodyMetrics?.bmi || null;
+        const headFatHint = bmiVal == null
+            ? 'Enter Body Lab height & weight for context'
+            : bmiVal < 18.5
+                ? 'Low overall body mass'
+                : bmiVal < 25
+                    ? 'Typical healthy range'
+                    : 'General fat loss & low sodium habits help';
+
+        updateBlinkUi();
+        els.labEyeColor.textContent = eyeTone;
+        els.labVessel.textContent = vesselHint;
+        els.labEyeReport.textContent = eyeReport;
+        els.labSkinTone.textContent = `${skinTone} (${Math.round(ita)}°)`;
+        els.labMelanin.textContent = `${melaninPct}% est.`;
+        els.labAcne.textContent = `${blemishPct}% redness`;
+        els.labTexture.textContent = `${textureLabel} (${smoothness}%)`;
+        els.labSkinRec.textContent = blemishPct > 12
+            ? 'Higher visual redness detected. Use gentle cleansing, hydration, and consult a dermatologist if persistent.'
+            : 'Moderate/even appearance under current light. Daily SPF and hydration support clarity.';
+
+        els.labHairTone.textContent = `${hairColor} · ${hairLength}`;
+        els.labHairDist.textContent = `${headHairPct}% / ${browHairPct}% / ${jawHairPct}%`;
+        els.labHeadSym.textContent = `${headShape} (${symmetryPct}%)`;
+        els.labHeadFat.textContent = headFatHint;
+        els.labHairNote.textContent = 'DNA and genetic material cannot be detected from a webcam (requires lab testing). Facial fullness reflects hydration, sleep, genetics, and overall body fat.';
+
+        state.lastScan = { skinTone, melaninPct, blemishPct, smoothness, textureLabel, eyeTone, vesselHint, eyeReport, hairColor, symmetryPct, headHairPct, browHairPct, jawHairPct };
+
+        const report = saveJournalReport({
+            title: 'Camera Lab | Optical Scan',
+            kind: 'Eye, Skin & Hair Wellness Check',
+            summary: `Skin ${smoothness}% smooth · Eye ${vesselHint} · Sym ${symmetryPct}%`,
+            score: Math.round((smoothness + symmetryPct) / 2),
+            metrics: [
+                { label: 'Blinks / Rate', value: `${state.blinkCount} (${blinkRate}/m)` },
+                { label: 'Skin Smoothness', value: `${smoothness}%` },
+                { label: 'Melanin Est.', value: `${melaninPct}%` },
+                { label: 'Redness Proxy', value: `${blemishPct}%` },
+                { label: 'Symmetry', value: `${symmetryPct}%` },
+                { label: 'Hair Shade', value: hairColor },
+            ],
+            findings: [
+                `Eye: ${eyeTone}, ${vesselHint}. ${eyeReport}.`,
+                `Skin: ${skinTone} (ITA° ${Math.round(ita)}), ${textureLabel}, ${blemishPct}% localized redness clusters.`,
+                `Hair coverage est.: Head ${headHairPct}%, Brow ${browHairPct}%, Jaw ${jawHairPct}%. Shape: ${headShape}.`,
+                'Genetics/DNA in hair and clinical head fat % cannot be measured by an RGB webcam; lab testing is required.',
+            ],
+            advice: 'Use even front lighting, follow the 20/20/20 eye rest rule, hydrate well, wear daily SPF, and consult a licensed doctor or dermatologist for any real medical concern.',
+        });
+        openReport(report);
+    } finally {
+        state.scanRunning = false;
+        els.labScanBtn.disabled = false;
+    }
 }
 
 function calculateBody(openAfter = true) {
@@ -945,13 +1002,13 @@ function calculateBody(openAfter = true) {
     els.rBmi.textContent = bmi.toFixed(1);
     els.rBmiCat.textContent = bmiCat;
     els.rWater.textContent = waterL;
-    els.rRange.textContent = `${minW}–${maxW} kg`;
+    els.rRange.textContent = `${minW} to ${maxW} kg`;
     els.rMacros.textContent = `${pG}g / ${cG}g / ${fG}g`;
     els.rMaxHr.textContent = `${maxHr} bpm`;
-    els.rZone2.textContent = `${z2Low}–${z2High} bpm`;
+    els.rZone2.textContent = `${z2Low} to ${z2High} bpm`;
 
     const tip = bmi >= 25
-        ? `A gentle daily calorie deficit (~${tdee - 350} kcal), lower sodium, ${waterL} L water, quality sleep, and regular zone-2 cardio (${z2Low}–${z2High} bpm) help reduce overall body fat and facial puffiness safely.`
+        ? `A gentle daily calorie deficit (around ${tdee - 350} kcal), lower sodium, ${waterL} L water, quality sleep, and regular zone 2 cardio (${z2Low} to ${z2High} bpm) help reduce overall body fat and facial puffiness safely.`
         : `Maintenance sits near ${tdee} kcal/day with ${waterL} L water. Balance protein, sleep, and steady movement for healthy energy and skin clarity.`;
     els.rTip.textContent = tip;
 
@@ -962,8 +1019,8 @@ function calculateBody(openAfter = true) {
 
     if (openAfter) {
         const report = saveJournalReport({
-            title: 'Body Lab · Energy Snapshot',
-            kind: 'BMR, BMI & Heart-Rate Zones',
+            title: 'Body Lab | Energy Snapshot',
+            kind: 'BMR, BMI & Heart Rate Zones',
             summary: `BMR ${bmr} · TDEE ${tdee} · BMI ${bmi.toFixed(1)}`,
             score: bmi >= 18.5 && bmi < 25 ? 92 : 76,
             metrics: [
@@ -972,10 +1029,10 @@ function calculateBody(openAfter = true) {
                 { label: 'BMI', value: `${bmi.toFixed(1)}` },
                 { label: 'Water', value: `${waterL} L` },
                 { label: 'Max HR', value: `${maxHr} bpm` },
-                { label: 'Fat-Burn Zone', value: `${z2Low}-${z2High}` },
+                { label: 'Fat Burn Zone', value: `${z2Low} to ${z2High}` },
             ],
             findings: [
-                `BMI category: ${bmiCat}. Healthy weight range for ${h} cm: ${minW}–${maxW} kg.`,
+                `BMI category: ${bmiCat}. Healthy weight range for ${h} cm: ${minW} to ${maxW} kg.`,
                 `Suggested balanced daily macros: ${pG}g protein, ${cG}g carbs, ${fG}g fats.`,
             ],
             advice: tip,
@@ -1145,8 +1202,8 @@ function stopDriftGame(saveReport = false) {
         }
         els.gameBest.textContent = String(g.best);
         const report = saveJournalReport({
-            title: 'Pulse Drift · Game Round',
-            kind: 'Bio-Responsive Reflex Game',
+            title: 'Pulse Drift | Game Round',
+            kind: 'Bio Responsive Reflex Game',
             summary: `Score ${g.score} · Best ${g.best} · ${state.mood}`,
             score: Math.min(100, Math.round((g.score / Math.max(100, g.best)) * 100)),
             metrics: [
@@ -1171,14 +1228,14 @@ function buildCoachReply(question) {
     const bm = state.bodyMetrics;
     if (q.includes('fat') || q.includes('face') || q.includes('fullness') || q.includes('bmr')) {
         if (bm) {
-            return `Your resting BMR is ${bm.bmr} kcal/day (TDEE ${bm.tdee} kcal, BMI ${bm.bmi.toFixed(1)}). You cannot spot-reduce fat only from the face, so combine a mild calorie deficit, lower sodium, ${bm.waterL} L water/day, consistent sleep, and zone-2 cardio (${bm.z2Low}–${bm.z2High} bpm).`;
+            return `Your resting BMR is ${bm.bmr} kcal/day (TDEE ${bm.tdee} kcal, BMI ${bm.bmi.toFixed(1)}). You cannot spot reduce fat only from the face, so combine a mild calorie deficit, lower sodium, ${bm.waterL} L water/day, consistent sleep, and zone 2 cardio (${bm.z2Low} to ${bm.z2High} bpm).`;
         }
-        return 'Open Body Lab and enter your height and weight first to unlock your exact BMR, TDEE, and fat-burn heart-rate zone.';
+        return 'Open Body Lab and enter your height and weight first to unlock your exact BMR, TDEE, and fat burn heart rate zone.';
     }
     if (q.includes('eye') || q.includes('skin') || q.includes('hair')) {
         return state.lastScan
-            ? `Last Camera Lab scan showed skin smoothness ${state.lastScan.smoothness}%, redness proxy ${state.lastScan.blemishPct}%, and eye redness "${state.lastScan.vesselHint}". Follow the 20-20-20 eye rest rule, hydrate, use daily SPF, and consult a doctor for persistent symptoms.`
-            : 'Open Camera Lab, start your camera in bright even light, and click Run Full Optical Scan to get eye, skin, and hair wellness hints.';
+            ? `Last Camera Lab scan showed skin smoothness ${state.lastScan.smoothness}%, redness proxy ${state.lastScan.blemishPct}%, and eye redness "${state.lastScan.vesselHint}". Follow the 20/20/20 eye rest rule, hydrate, use daily SPF, and consult a doctor for persistent symptoms.`
+            : 'Open Camera Lab, start your camera in bright even light, and click Scan Eye, Skin & Hair to get wellness hints.';
     }
     if (st) {
         return `Your latest cadence averages ${st.avg.toFixed(1)} BR/min (steadiness ${st.score}/100, ${state.mood}). ${st.avg <= 16 ? 'Well settled for deep focus.' : 'Try 4s inhale / 6s exhale for 2 minutes to ease down.'}`;
@@ -1243,7 +1300,13 @@ els.tabs.forEach((btn) => btn.addEventListener('click', () => setActiveTab(btn.d
 els.presetBtns.forEach((btn) => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
 els.startBtn.addEventListener('click', startCamera);
 els.stopBtn.addEventListener('click', () => stopCamera(true));
-els.labCamBtn.addEventListener('click', () => (state.running ? stopCamera(false) : startCamera()));
+els.labCamBtn.addEventListener('click', () => {
+    if (state.running) {
+        stopCamera(false);
+    } else {
+        runOpticalScan();
+    }
+});
 els.labScanBtn.addEventListener('click', runOpticalScan);
 els.gameStartBtn.addEventListener('click', startDriftGame);
 els.gameStopBtn.addEventListener('click', () => stopDriftGame(true));

@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
                     "Always seek a qualified doctor for medical concerns.",
             )
             .setPositiveButton("I Understand") { d, _ -> d.dismiss() }
-            .setNeutralButton("Don't show again") { d, _ ->
+            .setNeutralButton("Do not show again") { d, _ ->
                 prefs.edit().putBoolean(KEY_SKIP_NOTICE, true).apply()
                 d.dismiss()
             }
@@ -141,8 +141,8 @@ class MainActivity : ComponentActivity() {
             .setMessage(
                 "1. Studio: Sit in bright light facing the camera. Breathing metrics adapt the reading spacing.\n\n" +
                     "2. Pulse Drift: Slide your finger to catch blue orbs and avoid red spikes. Calm breathing widens your paddle.\n\n" +
-                    "3. Body Lab: Enter height, weight, and age to calculate BMR, BMI, TDEE, water target, and heart-rate zones.\n\n" +
-                    "4. Coach: Ask offline wellness questions and review your saved After-Activity Reports.",
+                    "3. Body Lab: Enter height, weight, and age to calculate BMR, BMI, TDEE, water target, and heart rate zones.\n\n" +
+                    "4. Coach: Ask offline wellness questions and review your saved After Activity Reports.",
             )
             .setPositiveButton("Got it", null)
             .show()
@@ -151,8 +151,8 @@ class MainActivity : ComponentActivity() {
     private fun showReportDialog(title: String, body: String) {
         appendJournal("$title · ${body.replace('\n', ' ').take(90)}")
         AlertDialog.Builder(this)
-            .setTitle("After-Activity Report: $title")
-            .setMessage("$body\n\nWellness estimate only — consult a doctor for medical advice.")
+            .setTitle("After Activity Report: $title")
+            .setMessage("$body\n\nWellness estimate only. Consult a doctor for medical advice.")
             .setPositiveButton("Done", null)
             .show()
     }
@@ -242,9 +242,9 @@ class MainActivity : ComponentActivity() {
                 addView(readingCopy, matchWrap(top = dp(6), bottom = dp(12)))
 
                 val stats = row()
-                cadenceVal = mono("--")
-                pulseVal = mono("--")
-                steadyVal = mono("--")
+                cadenceVal = mono("0")
+                pulseVal = mono("0")
+                steadyVal = mono("0")
                 stats.addView(stat("CADENCE", cadenceVal), weight(1f))
                 stats.addView(stat("PULSE", pulseVal), weight(1f))
                 stats.addView(stat("STEADY", steadyVal), weight(1f))
@@ -340,7 +340,7 @@ class MainActivity : ComponentActivity() {
                     val maxHr = max(120, 220 - age)
                     val z2Low = (maxHr * 0.6f).roundToInt()
                     val z2High = (maxHr * 0.7f).roundToInt()
-                    val summary = "BMR: $bmr kcal/day\nTDEE (Moderate): $tdee kcal/day\nBMI: ${"%.1f".format(bmi)}\nWater Target: $water L/day\nFat-Burn HR Zone: $z2Low–$z2High bpm"
+                    val summary = "BMR: $bmr kcal/day\nTDEE (Moderate): $tdee kcal/day\nBMI: ${"%.1f".format(bmi)}\nWater Target: $water L/day\nFat Burn HR Zone: $z2Low to $z2High bpm"
                     bodyResultText.text = summary
                     showReportDialog("Body Lab", summary)
                 }, matchWrap(bottom = dp(10)))
@@ -388,14 +388,14 @@ class MainActivity : ComponentActivity() {
                             if (lastBmr > 0) "Your BMR is $lastBmr kcal/day. Gentle calorie deficit, sleep, lower sodium, and steady cardio support healthy fat reduction."
                             else "Open the Body tab first to calculate your BMR and BMI."
                         q.contains("eye") || q.contains("skin") ->
-                            "Follow the 20-20-20 eye rest rule, stay hydrated, wear daily SPF, and consult a doctor for persistent irritation."
+                            "Follow the 20/20/20 eye rest rule, stay hydrated, wear daily SPF, and consult a doctor for persistent irritation."
                         else ->
                             "Breath state: $mood · Best Drift score: $bestScore. Keep exhales slow and steady."
                     }
                 })
                 addView(askRow, matchWrap(bottom = dp(14)))
 
-                addView(label("After-Activity Reports", 16f, INK, true))
+                addView(label("After Activity Reports", 16f, INK, true))
                 journalText = label("No reports yet.", 12f, MUTED, false)
                 addView(journalText, matchWrap(top = dp(6)))
             },
