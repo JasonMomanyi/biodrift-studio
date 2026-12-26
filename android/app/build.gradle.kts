@@ -15,6 +15,16 @@ val presageApiKey = (localProps.getProperty("PRESAGE_API_KEY") ?: System.getenv(
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
 
+val relKeystorePath = System.getenv("KEYSTORE_PATH") ?: ""
+val relStorePass = System.getenv("KEYSTORE_PASSWORD") ?: ""
+val relKeyAlias = System.getenv("KEY_ALIAS") ?: ""
+val relKeyPass = System.getenv("KEY_PASSWORD") ?: ""
+val hasReleaseSigning = relKeystorePath.isNotBlank() &&
+    relStorePass.isNotBlank() &&
+    relKeyAlias.isNotBlank() &&
+    relKeyPass.isNotBlank() &&
+    file(relKeystorePath).exists()
+
 android {
     namespace = "com.jason.biodrift"
     compileSdk = 36
@@ -23,17 +33,31 @@ android {
         applicationId = "com.jason.biodrift"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         buildConfigField("String", "PRESAGE_API_KEY", "\"$presageApiKey\"")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(relKeystorePath)
+                storePassword = relStorePass
+                keyAlias = relKeyAlias
+                keyPassword = relKeyPass
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
