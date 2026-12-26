@@ -2,7 +2,6 @@ package com.jason.biodrift
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
@@ -21,16 +20,16 @@ class DriftGameView(
 
     private data class Orb(var x: Float, var y: Float, val r: Float, val vy: Float, val bad: Boolean)
 
-    private val sagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1E6B56.toInt() }
-    private val coralPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFCF5C3A.toInt() }
-    private val paddlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1E1C18.toInt() }
+    private val bluePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1860A8.toInt() }
+    private val redPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB9382C.toInt() }
+    private val paddlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF102A43.toInt() }
     private val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x241E6B56
+        color = 0x241860A8
         strokeWidth = 4f
         style = Paint.Style.STROKE
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF6E685D.toInt()
+        color = 0xFF556C85.toInt()
         textAlign = Paint.Align.CENTER
         textSize = 36f
     }
@@ -83,7 +82,7 @@ class DriftGameView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(0xFFF3EDE2.toInt())
+        canvas.drawColor(0xFFEDF4FC.toInt())
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
@@ -134,7 +133,7 @@ class DriftGameView(
         while (iter.hasNext()) {
             val orb = iter.next()
             orb.y += orb.vy * dt
-            canvas.drawCircle(orb.x, orb.y, orb.r, if (orb.bad) coralPaint else sagePaint)
+            canvas.drawCircle(orb.x, orb.y, orb.r, if (orb.bad) redPaint else bluePaint)
             val hit = orb.y + orb.r >= paddleY && orb.y - orb.r <= paddleY + 24f && orb.x in left..right
             if (hit) {
                 if (orb.bad) {

@@ -4,29 +4,105 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self' blob:; img-src 'self' data:; media-src 'self' blob: mediastream:;" />
-    <title>BioDrift Studio</title>
+    <title>BioDrift Wellness Studio</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div class="paper-shell">
+    <div id="disclaimer-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <img class="brand-logo" src="assets/logo.svg" alt="BioDrift logo" />
+          <h2 id="disclaimer-title">Health &amp; Wellness Notice</h2>
+        </div>
+        <p class="modal-copy">
+          BioDrift is <strong>not a medical device</strong> and is not intended to diagnose, treat, cure, or prevent any disease.
+          Camera-based eye, skin, hair, breathing, and body calculations are general wellness and educational estimates affected by lighting and camera quality.
+        </p>
+        <p class="modal-copy">
+          For any health concern, persistent redness, skin/hair changes, unusual heart rate, or medical decision, please consult a qualified healthcare professional or doctor.
+        </p>
+        <label class="inline-check">
+          <input id="skip-disclaimer-check" type="checkbox" />
+          <span>Don't show this notice automatically next time</span>
+        </label>
+        <button id="disclaimer-accept-btn" class="btn-primary wide" type="button">I Understand — Open BioDrift</button>
+      </div>
+    </div>
+
+    <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-card wide-modal">
+        <div class="row-between">
+          <h2 id="help-title">How to Use BioDrift</h2>
+          <button id="help-close-btn" class="icon-btn" type="button" aria-label="Close help">×</button>
+        </div>
+        <div class="help-list">
+          <div class="help-item">
+            <strong>1. Studio (Live Breathing &amp; Focus)</strong>
+            <p>Sit in bright, even light facing the camera so face and upper chest are visible. Click <em>Start Camera</em> to adapt line spacing and tempo bar live.</p>
+          </div>
+          <div class="help-item">
+            <strong>2. Pulse Drift (Bio-Responsive Game)</strong>
+            <p>Move your mouse or use Left/Right arrow keys to catch blue orbs and avoid dark coral-red spikes. Calm breathing widens your paddle and boosts score multiplier.</p>
+          </div>
+          <div class="help-item">
+            <strong>3. Camera Lab (Eye, Skin &amp; Hair Check)</strong>
+            <p>Start the camera (on Studio or Camera Lab), look straight ahead in neutral room lighting, then click <em>Run Full Optical Scan</em>. Results are camera/lighting estimates, never DNA or medical diagnoses.</p>
+          </div>
+          <div class="help-item">
+            <strong>4. Body Lab (BMR, BMI &amp; More)</strong>
+            <p>Enter height, weight, age, sex, and activity level to calculate BMR, BMI, daily calorie needs (TDEE), water intake, macro split, and heart-rate zones.</p>
+          </div>
+          <div class="help-item">
+            <strong>5. Coach, Reports &amp; Local AI</strong>
+            <p>Every finished activity generates an <em>After-Activity Report</em> saved in your Journal. Export CSV anytime. If Ollama is running locally (e.g. <code>qwen2.5:0.5b</code>), the Coach uses it automatically with zero API keys.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="report-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <div class="modal-card wide-modal">
+        <div class="row-between">
+          <div>
+            <span class="kicker">AFTER-ACTIVITY REPORT</span>
+            <h2 id="report-title">Session Complete</h2>
+          </div>
+          <button id="report-close-btn" class="icon-btn" type="button" aria-label="Close report">×</button>
+        </div>
+        <p id="report-meta" class="muted-text"></p>
+        <div id="report-metrics" class="report-grid"></div>
+        <div id="report-findings" class="report-findings"></div>
+        <div id="report-advice" class="insight-box"></div>
+        <p class="micro-copy">Wellness estimate only — consult a qualified medical professional for health advice or diagnosis.</p>
+        <div class="report-actions">
+          <button id="report-copy-btn" class="btn-outline" type="button">Copy Summary</button>
+          <button id="report-done-btn" class="btn-primary" type="button">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="app-shell">
       <header class="masthead">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true"></span>
+          <img class="brand-logo" src="assets/logo.svg" alt="BioDrift logo" />
           <div>
             <h1>BioDrift</h1>
-            <p class="tagline">Bio-adaptive focus studio, calm game &amp; offline coach</p>
+            <p class="tagline">Adaptive wellness studio &amp; camera lab</p>
           </div>
         </div>
 
         <nav class="tab-bar" role="tablist" aria-label="Workspace views">
-          <button class="tab-btn active" data-tab="studio" type="button" role="tab" aria-selected="true">Studio</button>
-          <button class="tab-btn" data-tab="drift" type="button" role="tab" aria-selected="false">Pulse Drift</button>
-          <button class="tab-btn" data-tab="coach" type="button" role="tab" aria-selected="false">Coach &amp; Log</button>
+          <button class="tab-btn active" data-tab="studio" type="button" role="tab">Studio</button>
+          <button class="tab-btn" data-tab="drift" type="button" role="tab">Pulse Drift</button>
+          <button class="tab-btn" data-tab="lab" type="button" role="tab">Camera Lab</button>
+          <button class="tab-btn" data-tab="body" type="button" role="tab">Body Lab</button>
+          <button class="tab-btn" data-tab="coach" type="button" role="tab">Coach &amp; Log</button>
         </nav>
 
         <div class="status-cluster">
-          <span id="engine-chip" class="chip">Local Optical Ready</span>
-          <span id="mood-chip" class="chip sage">Settled</span>
+          <span id="engine-chip" class="chip">Local Ready</span>
+          <span id="mood-chip" class="chip blue">Settled</span>
+          <button id="help-btn" class="help-btn" type="button" title="Instructions" aria-label="Open instructions">?</button>
         </div>
       </header>
 
@@ -37,25 +113,24 @@
           <div class="studio-grid">
             <article class="sheet reading-stage" id="reading-stage">
               <div class="stage-top">
-                <div class="mode-pills" role="group" aria-label="Session preset">
+                <div class="mode-pills">
                   <button class="pill-btn active" data-preset="reading" type="button">Deep Reading</button>
                   <button class="pill-btn" data-preset="sprint" type="button">Calm Sprint</button>
-                  <button class="pill-btn" data-preset="reset" type="button">Posture Reset</button>
+                  <button class="pill-btn" data-preset="reset" type="button">Quick Reset</button>
                 </div>
-                <span id="session-clock" class="mono-num">02:00</span>
+                <span id="session-clock" class="mono-num">01:00</span>
               </div>
 
               <div class="stage-body">
-                <p id="stage-kicker" class="kicker">ADAPTIVE READING SURFACE</p>
-                <h2 id="stage-heading" class="stage-title">Let your eyes settle into the line ahead.</h2>
+                <p id="stage-kicker" class="kicker">ADAPTIVE FOCUS SURFACE</p>
+                <h2 id="stage-heading" class="stage-title">Steady your breath and let the page breathe with you.</h2>
                 <p id="stage-copy" class="stage-copy">
-                  As live camera sensing tracks your cadence, this reading sheet automatically adjusts its
-                  line spacing, warmth, and tempo bar so faster breathing gently widens the page and slows you down.
+                  As live camera sensing tracks your breathing rhythm, line spacing, tint, and the horizontal tempo bar adapt automatically to help keep you calm and clear-headed.
                 </p>
 
-                <div class="tempo-track" aria-label="Adaptive breath tempo bar">
+                <div class="tempo-track">
                   <div id="tempo-fill" class="tempo-fill"></div>
-                  <span id="tempo-caption" class="tempo-label">Press Start Camera to adapt live</span>
+                  <span id="tempo-caption" class="tempo-label">Click Start Camera to adapt live</span>
                 </div>
               </div>
 
@@ -76,22 +151,22 @@
                   <span class="unit">score</span>
                 </div>
                 <div class="metric-tile">
-                  <span class="kicker">FRAME RATE</span>
+                  <span class="kicker">FPS</span>
                   <strong id="m-fps" class="metric-num">--</strong>
-                  <span class="unit">fps</span>
+                  <span class="unit">frames/s</span>
                 </div>
               </div>
             </article>
 
             <aside class="side-stack">
-              <div class="sheet cam-card">
+              <div class="sheet">
                 <div class="row-between">
                   <span class="kicker">LIVE SENSOR</span>
                   <span id="sensor-state" class="muted-text">Standby</span>
                 </div>
                 <div class="cam-frame">
                   <video id="preview" autoplay muted playsinline></video>
-                  <span id="cam-placeholder" class="cam-empty">Camera runs strictly on-device</span>
+                  <span id="cam-placeholder" class="cam-empty">On-device camera preview</span>
                 </div>
                 <select id="camera-select" class="field-select" aria-label="Choose camera">
                   <option value="">Default camera</option>
@@ -100,19 +175,17 @@
                   <button id="start-btn" class="btn-primary" type="button">Start Camera</button>
                   <button id="stop-btn" class="btn-outline" type="button" disabled>Stop</button>
                 </div>
-                <p id="privacy-line" class="micro-copy">
-                  Zero video saved or uploaded. Starts in Local Optical mode offline, and upgrades to Presage SmartSpectra automatically when configured in environment.
-                </p>
+                <p class="micro-copy">No video saved or uploaded. Uses Local Optical mode offline, and upgrades to Presage SmartSpectra when configured in environment.</p>
               </div>
 
-              <div class="sheet trend-card">
+              <div class="sheet">
                 <div class="row-between">
                   <span class="kicker">CADENCE TRACE</span>
                   <span id="sample-meta" class="muted-text">0 pts</span>
                 </div>
-                <canvas id="studio-wave" class="wave-canvas" width="380" height="120"></canvas>
+                <canvas id="studio-wave" class="wave-canvas" width="380" height="110"></canvas>
                 <div id="live-insight" class="insight-box">
-                  Start a session or jump into <strong>Pulse Drift</strong> to play with your breath rhythm.
+                  Finish any session to open your detailed <strong>After-Activity Report</strong>.
                 </div>
               </div>
             </aside>
@@ -120,65 +193,176 @@
         </section>
 
         <section id="tab-drift" class="tab-panel">
-          <div class="drift-layout">
-            <div class="sheet game-sheet">
-              <div class="stage-top">
-                <div>
-                  <p class="kicker">BIO-RESPONSIVE MINI-GAME</p>
-                  <h2 class="game-title">Pulse Drift</h2>
+          <div class="sheet">
+            <div class="stage-top">
+              <div>
+                <p class="kicker">BIO-RESPONSIVE MINI-GAME</p>
+                <h2 class="section-title">Pulse Drift</h2>
+              </div>
+              <div class="game-hud">
+                <div class="hud-item"><span class="kicker">SCORE</span><strong id="g-score" class="mono-num">0</strong></div>
+                <div class="hud-item"><span class="kicker">BEST</span><strong id="g-best" class="mono-num">0</strong></div>
+                <div class="hud-item"><span class="kicker">FLOW</span><strong id="g-mult" class="mono-num">x1</strong></div>
+              </div>
+            </div>
+            <canvas id="drift-canvas" class="drift-canvas" width="960" height="380"></canvas>
+            <div class="game-controls">
+              <button id="game-start-btn" class="btn-primary" type="button">Play 45s Round</button>
+              <button id="game-stop-btn" class="btn-outline" type="button" disabled>End Round</button>
+              <span id="game-hint" class="muted-text">Move mouse or Left/Right keys to catch blue orbs. Calm breath widens the paddle and boosts multiplier.</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-lab" class="tab-panel">
+          <div class="sheet">
+            <div class="stage-top">
+              <div>
+                <p class="kicker">OPTICAL WELLNESS SCANNER</p>
+                <h2 class="section-title">Camera Lab: Eye, Skin &amp; Hair</h2>
+              </div>
+              <div class="btn-inline">
+                <button id="lab-cam-btn" class="btn-outline" type="button">Start Camera</button>
+                <button id="lab-scan-btn" class="btn-primary" type="button">Run Full Optical Scan</button>
+              </div>
+            </div>
+            <p class="muted-text lab-sub">
+              Uses real in-memory optical analysis (RGB-to-Lab ITA° tone, Sobel texture variance, redness cluster %, left-right symmetry, and live blink detection). No video is saved.
+            </p>
+
+            <div class="lab-grid">
+              <div class="lab-card">
+                <span class="kicker">EYE CHECK</span>
+                <div class="kv-list">
+                  <div class="kv"><span>Blinks / Blink Rate</span><strong id="lab-blinks">0 · -- /min</strong></div>
+                  <div class="kv"><span>Eye Shade / Light</span><strong id="lab-eye-color">--</strong></div>
+                  <div class="kv"><span>Vessel / Redness Hint</span><strong id="lab-vessel">--</strong></div>
+                  <div class="kv"><span>Eye Report</span><strong id="lab-eye-report">Run scan</strong></div>
                 </div>
-                <div class="game-hud">
-                  <div class="hud-item"><span class="kicker">SCORE</span><strong id="g-score" class="mono-num">0</strong></div>
-                  <div class="hud-item"><span class="kicker">BEST</span><strong id="g-best" class="mono-num">0</strong></div>
-                  <div class="hud-item"><span class="kicker">FLOW</span><strong id="g-mult" class="mono-num">x1</strong></div>
-                </div>
+                <p class="micro-copy">Optical brightness/redness ratio only — persistent redness or vision issues require an eye-care doctor.</p>
               </div>
 
-              <canvas id="drift-canvas" class="drift-canvas" width="760" height="390"></canvas>
+              <div class="lab-card">
+                <span class="kicker">SKIN CHECK</span>
+                <div class="kv-list">
+                  <div class="kv"><span>Skin Type / Tone (ITA°)</span><strong id="lab-skin-tone">--</strong></div>
+                  <div class="kv"><span>Optical Melanin Index</span><strong id="lab-melanin">--</strong></div>
+                  <div class="kv"><span>Redness / Blemish Clusters</span><strong id="lab-acne">--</strong></div>
+                  <div class="kv"><span>Surface (Clear vs Rough)</span><strong id="lab-texture">--</strong></div>
+                </div>
+                <p id="lab-skin-rec" class="micro-copy">Tip: face even daylight for reliable optical skin tone estimates. Not a dermatology diagnosis.</p>
+              </div>
 
-              <div class="game-controls">
-                <button id="game-start-btn" class="btn-primary" type="button">Play 45s Round</button>
-                <button id="game-stop-btn" class="btn-outline" type="button" disabled>End Round</button>
-                <span id="game-hint" class="muted-text">Move mouse or use Left/Right arrows to catch sage orbs. Calm breathing widens targets and raises multiplier.</span>
+              <div class="lab-card">
+                <span class="kicker">HAIR, HEAD &amp; SYMMETRY</span>
+                <div class="kv-list">
+                  <div class="kv"><span>Hair Tone &amp; Length Est.</span><strong id="lab-hair-tone">--</strong></div>
+                  <div class="kv"><span>Head / Brow / Jaw %</span><strong id="lab-hair-dist">--</strong></div>
+                  <div class="kv"><span>Head Shape &amp; Symmetry</span><strong id="lab-head-sym">--</strong></div>
+                  <div class="kv"><span>Head Fullness / Fat Hint</span><strong id="lab-head-fat">--</strong></div>
+                </div>
+                <p id="lab-hair-note" class="micro-copy">DNA / genetic material cannot be read by a webcam; lab testing is required. Fullness guidance uses BMI/ratio wellness tips.</p>
               </div>
             </div>
           </div>
         </section>
 
+        <section id="tab-body" class="tab-panel">
+          <div class="body-grid">
+            <article class="sheet">
+              <p class="kicker">BODY METRICS CALCULATOR</p>
+              <h2 class="section-title">Height, Weight &amp; Energy</h2>
+              <form id="body-form" class="body-form">
+                <div class="form-row">
+                  <label class="field-group">
+                    <span>Height (cm)</span>
+                    <input id="b-height" class="field-input" type="number" min="100" max="240" value="172" required />
+                  </label>
+                  <label class="field-group">
+                    <span>Weight (kg)</span>
+                    <input id="b-weight" class="field-input" type="number" min="25" max="260" step="0.1" value="68" required />
+                  </label>
+                </div>
+                <div class="form-row">
+                  <label class="field-group">
+                    <span>Age (years)</span>
+                    <input id="b-age" class="field-input" type="number" min="10" max="110" value="23" required />
+                  </label>
+                  <label class="field-group">
+                    <span>Sex</span>
+                    <select id="b-sex" class="field-select">
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="field-group">
+                  <span>Activity Level</span>
+                  <select id="b-activity" class="field-select">
+                    <option value="1.2">Sedentary (desk work, little exercise)</option>
+                    <option value="1.375">Light (1–3 days/week)</option>
+                    <option value="1.55" selected>Moderate (3–5 days/week)</option>
+                    <option value="1.725">Active (6–7 days/week)</option>
+                    <option value="1.9">Very Active (hard training / physical job)</option>
+                  </select>
+                </label>
+                <div class="action-pair wide-pair">
+                  <button class="btn-primary" type="submit">Calculate &amp; Open Report</button>
+                  <button id="body-reset-btn" class="btn-outline" type="button">Reset</button>
+                </div>
+              </form>
+            </article>
+
+            <aside class="sheet">
+              <span class="kicker">YOUR SNAPSHOT</span>
+              <div class="body-results">
+                <div class="result-tile"><span class="kicker">BMR (RESTING)</span><strong id="r-bmr" class="metric-num">--</strong><span class="unit">kcal/day</span></div>
+                <div class="result-tile"><span class="kicker">TDEE (DAILY)</span><strong id="r-tdee" class="metric-num">--</strong><span class="unit">kcal/day</span></div>
+                <div class="result-tile"><span class="kicker">BMI</span><strong id="r-bmi" class="metric-num">--</strong><span id="r-bmi-cat" class="unit">category</span></div>
+                <div class="result-tile"><span class="kicker">DAILY WATER</span><strong id="r-water" class="metric-num">--</strong><span class="unit">L/day</span></div>
+              </div>
+              <div class="kv-list body-extra">
+                <div class="kv"><span>Healthy Weight Range</span><strong id="r-range">--</strong></div>
+                <div class="kv"><span>Balanced Macros (P / C / F)</span><strong id="r-macros">--</strong></div>
+                <div class="kv"><span>Est. Max Heart Rate</span><strong id="r-maxhr">--</strong></div>
+                <div class="kv"><span>Fat-Burn Zone (60–70%)</span><strong id="r-zone2">--</strong></div>
+              </div>
+              <div id="r-tip" class="insight-box">Enter your stats to unlock tailored BMR, hydration, and facial-puffiness/fat reduction tips.</div>
+            </aside>
+          </div>
+        </section>
+
         <section id="tab-coach" class="tab-panel">
           <div class="coach-grid">
-            <article class="sheet coach-card">
+            <article class="sheet">
               <div class="row-between">
                 <div>
                   <p class="kicker">OFFLINE AI COACH</p>
-                  <h2 class="game-title">Ask BioDrift</h2>
+                  <h2 class="section-title">Ask BioDrift</h2>
                 </div>
                 <span id="llm-badge" class="chip">Built-in Coach</span>
               </div>
-
               <div id="coach-thread" class="coach-thread">
                 <div class="bubble bot">
-                  Hi — I analyze your cadence, steadiness, and Pulse Drift scores locally on your device. If Ollama is running locally (for example <code>qwen2.5:0.5b</code> or <code>llama3.2:1b</code>), I switch to it automatically with zero API keys.
+                  Hi — I review your breathing cadence, Camera Lab scans, Pulse Drift scores, and Body Lab BMR/BMI right on your device. If Ollama is running locally (e.g. <code>qwen2.5:0.5b</code> or <code>llama3.2:1b</code>), I switch to it automatically with zero API keys.
                 </div>
               </div>
-
               <div class="quick-prompts">
-                <button class="pill-btn quick-q" data-q="How steady was my last session?" type="button">Last session summary</button>
-                <button class="pill-btn quick-q" data-q="What should I do to calm down in 2 minutes?" type="button">2-minute reset</button>
-                <button class="pill-btn quick-q" data-q="How can I improve my Pulse Drift score?" type="button">Game tip</button>
+                <button class="pill-btn quick-q" data-q="Give me a summary of my latest metrics." type="button">Latest summary</button>
+                <button class="pill-btn quick-q" data-q="How can I safely reduce facial fullness and improve energy?" type="button">Face fullness tips</button>
+                <button class="pill-btn quick-q" data-q="How do I lower eye strain and improve skin clarity?" type="button">Eye &amp; skin tips</button>
               </div>
-
               <form id="coach-form" class="coach-input-row">
-                <input id="coach-input" class="field-input" type="text" placeholder="Ask about your rhythm, focus, or break timing..." autocomplete="off" />
+                <input id="coach-input" class="field-input" type="text" placeholder="Ask about BMR, breathing, eye rest, skin, or game tips..." autocomplete="off" />
                 <button class="btn-primary" type="submit">Ask</button>
               </form>
             </article>
 
-            <aside class="sheet journal-card">
+            <aside class="sheet">
               <div class="row-between">
                 <div>
-                  <p class="kicker">SESSION JOURNAL</p>
-                  <h2 class="game-title">History</h2>
+                  <p class="kicker">ACTIVITY REPORTS</p>
+                  <h2 class="section-title">Journal</h2>
                 </div>
                 <div class="btn-inline">
                   <button id="export-csv-btn" class="btn-outline compact" type="button">Export CSV</button>
@@ -186,7 +370,7 @@
                 </div>
               </div>
               <div id="journal-list" class="journal-list">
-                <p class="muted-text">No sessions logged yet. Complete a reading block or Pulse Drift round.</p>
+                <p class="muted-text">No reports yet. Complete any activity to generate one.</p>
               </div>
             </aside>
           </div>
@@ -194,8 +378,8 @@
       </main>
 
       <footer class="foot">
-        <span>BioDrift Wellness &amp; Performance Studio — not medical advice.</span>
-        <span id="ollama-note">Local inference ready · Zero keys stored in source</span>
+        <span>BioDrift Wellness Tool — not medical advice; seek a real doctor for health concerns.</span>
+        <span id="ollama-note">Offline coach active · Zero keys in source</span>
       </footer>
     </div>
 

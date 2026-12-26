@@ -142,7 +142,10 @@ function createWindow() {
         height: 760,
         minWidth: 820,
         minHeight: 600,
-        backgroundColor: '#f6f2eb',
+        backgroundColor: '#f3f7fc',
+        icon: fs.existsSync(path.join(__dirname, 'build', 'icon.png'))
+            ? path.join(__dirname, 'build', 'icon.png')
+            : undefined,
         titleBarStyle: 'default',
         webPreferences: {
             preload: path.join(__dirname, 'dist', 'preload.bundle.js'),
