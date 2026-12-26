@@ -1,29 +1,70 @@
-# BioDrift Wellness Studio
+# BioDrift
 
-**Presage SmartSpectra SDK Challenge: Round 2**
+**Presage SmartSpectra SDK Challenge: Round 2 (Game Category)**
 
-BioDrift is a clean, blue-and-white cross-platform desktop (Windows, macOS, Linux) and Android wellness studio powered by on-device optical analysis, optional Presage SmartSpectra SDK (`3.5.0`), and an offline AI coach.
+BioDrift is a desktop bio-responsive game and breathing studio built with **Presage SmartSpectra SDK (`3.5.0`)**. Your live **breathing rate** and **pulse rate** directly drive **Pulse Drift**, a 45-second arcade orb-catching game.
 
-## Key Features
-- **Minimalist 2-Color Logo & Launch Disclaimer:** Opens with a clear non-medical wellness notice (never an API-key wall) and a `?` instructions icon in the header.
-- **After-Activity Reports:** Every completed Studio session, Pulse Drift round, Camera Lab scan, and Body Lab calculation opens a structured report saved in the Journal with copy and CSV export.
-- **Studio:** Adaptive reading surface whose line spacing, tint, and tempo bar respond live to breathing cadence (`Local Optical` offline mode or `Presage SmartSpectra` automatically when `PRESAGE_API_KEY` is in env / gitignored `.env`).
-- **Pulse Drift:** 45-second bio-responsive orb-catching mini-game.
-- **Camera Lab (Eye, Skin & Hair):**
-  - Eye: blink count & rate (SmartSpectra `metrics.face.blinking` or optical dip estimator), eye shade/light, redness contrast ratio, and eye-rest report.
-  - Skin: CIE Lab `ITA°` tone estimate, relative optical melanin index, Sobel texture smoothness (clear vs rough), and localized redness/blemish cluster %.
-  - Hair & Head: crown/brow/jaw dark-coverage %, hair shade/length hint, left-right symmetry %, head fullness wellness tips, and honest science notes (DNA/genetics and clinical diagnoses require lab/medical testing).
-- **Body Lab:** Height, weight, age, sex, and activity level -> Mifflin-St Jeor **BMR**, **TDEE**, **BMI**, healthy weight range, daily water target, macro split, max heart rate, and zone-2 fat-burn range.
-- **Offline AI Coach:** Instant built-in coach with automatic **Ollama** local small-LLM detection (`qwen2.5:0.5b`, `llama3.2:1b`, `gemma3:1b` at `http://127.0.0.1:11434`).
+## How It Responds to Live Signals
 
-## Desktop Run & Build
+- **Breathing rate (`BR/min`)** sets your **state** (`Settled`, `Focused`, `Elevated`), scaling the collector paddle width, orb catch radius, and flow multiplier.
+- **Pulse rate (`BPM`)** controls **orb speed**, **spawn cadence**, **wave sway**, and the **live pulse glow ring** on the collector paddle.
+- **Studio** gives you a live breathing meter, session timer, and an honest post-session report (if no live samples were recorded, it reports `No live data recorded` with score `0`).
+- **Demo Mode** is clearly labelled (`DEMO MODE (simulated)`) so anyone without a key or webcam can test the game mechanics without mistaking simulated values for real biometric data.
+
+## Presage SmartSpectra API Key Setup
+
+No API keys are bundled in this repository or in any public installer/APK.
+
+1. Sign up for a free key from the Presage SmartSpectra developer portal.
+2. Provide your key on desktop in **one** of these ways:
+   - **In the app (easiest):** Click the top `Setup Presage Key` button to save your key locally in your OS app data folder (`presage-key.json`). It never blocks launch.
+   - **Environment variable:** Set `PRESAGE_API_KEY` before starting the app.
+   - **`.env` file:** Put `PRESAGE_API_KEY=your_key_here` in either:
+     - the project folder (`.env`, gitignored) when running from source, or
+     - your OS user data folder (`%APPDATA%\BioDrift\.env` on Windows, `~/Library/Application Support/BioDrift/.env` on macOS, `~/.config/BioDrift/.env` on Linux) for packaged installers.
+
+## Platform Note for Judges
+
+Use the **desktop app** (Windows, macOS, or Linux) to test live Presage SmartSpectra signals with your own API key. Public Android APK builds do not embed a private `PRESAGE_API_KEY`.
+
+## Consent and Data Handling
+
+- **Camera activation:** The camera starts only when you click **Start Live Camera**.
+- **On-device frame processing:** Video frames are processed locally in memory by the Presage SmartSpectra SDK (`3.5.0`) to extract breathing and pulse metrics. No raw video is recorded, saved to disk, or uploaded by BioDrift.
+- **Network authentication:** When running in live Presage mode, the SDK connects to Presage servers to validate your API key and subscription. Frame processing itself happens locally on the device.
+- **Telemetry opt-out:** BioDrift initializes SmartSpectra with `enableTelemetry: false`.
+- **Non-medical notice:** BioDrift is a wellness game and breathing experience. It is not a medical device and does not diagnose, treat, cure, or prevent any condition.
+
+## Setup, Test, and Build (Desktop)
+
+Requires Node.js 20+ (24 LTS recommended).
+
 ```powershell
 npm install
+npm test
 npm run build
+npm start
+```
+
+On Windows PowerShell inside VS Code/terminals where `ELECTRON_RUN_AS_NODE` may be set, clear it first:
+
+```powershell
 $env:ELECTRON_RUN_AS_NODE = $null
 npm start
 ```
-Installers: `npm run dist:win`, `npm run dist:mac`, `npm run dist:linux`.
+
+Package installers:
+
+```powershell
+npm run dist:win
+npm run dist:mac
+npm run dist:linux
+```
 
 ## Android (`android/`)
-Matches the blue-and-white theme, launch notice, `?` help dialog, After-Activity Reports, `Pulse Drift` game, `Body Lab` BMR/BMI calculator, and offline coach (`com.presagetech:smartspectra:3.5.0`, `minSdk 28`, `compileSdk 36`).
+
+An Android companion project is included under `android/` (`com.presagetech:smartspectra:3.5.0`, `minSdk 28`, `compileSdk 36`). To build locally with live Presage support, add `PRESAGE_API_KEY=your_key_here` to `android/local.properties` (gitignored).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

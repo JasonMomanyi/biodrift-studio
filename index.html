@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self' blob:; img-src 'self' data:; media-src 'self' blob: mediastream:;" />
-    <title>BioDrift Wellness Studio</title>
+    <title>BioDrift</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -12,20 +12,43 @@
       <div class="modal-card">
         <div class="modal-head">
           <img class="brand-logo" src="assets/logo.svg" alt="BioDrift logo" />
-          <h2 id="disclaimer-title">Health &amp; Wellness Notice</h2>
+          <h2 id="disclaimer-title">Consent &amp; Privacy Notice</h2>
         </div>
         <p class="modal-copy">
-          BioDrift is <strong>not a medical device</strong> and is not intended to diagnose, treat, cure, or prevent any disease.
-          Camera based eye, skin, hair, breathing, and body calculations are general wellness and educational estimates affected by lighting and camera quality.
+          BioDrift is a <strong>bio responsive game and focus aid</strong> powered by the <strong>Presage SmartSpectra SDK</strong>.
+          It is not a medical device and does not diagnose, treat, cure, or prevent any disease.
         </p>
         <p class="modal-copy">
-          For any health concern, persistent redness, skin or hair changes, unusual heart rate, or medical decision, please consult a qualified healthcare professional or doctor.
+          Camera frames are processed locally on your device only while you press Start. No raw video is saved or uploaded by BioDrift, and SDK telemetry is turned off.
+          When using live Presage sensing, the SDK connects to Presage servers solely to verify your API key and subscription.
         </p>
         <label class="inline-check">
           <input id="skip-disclaimer-check" type="checkbox" />
           <span>Do not show this notice automatically next time</span>
         </label>
         <button id="disclaimer-accept-btn" class="btn-primary wide" type="button">I Understand, Open BioDrift</button>
+      </div>
+    </div>
+
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-card">
+        <div class="row-between">
+          <h2 id="settings-title">Presage SmartSpectra Setup</h2>
+          <button id="settings-close-btn" class="icon-btn" type="button" aria-label="Close settings">×</button>
+        </div>
+        <p class="modal-copy">
+          Enter your own free Presage API key from <code>physiology.presagetech.com</code> to enable live breathing and pulse sensing.
+          Your key is stored only on this computer and is never bundled in installers or sent anywhere except Presage for authentication.
+        </p>
+        <label class="field-group">
+          <span>PRESAGE_API_KEY</span>
+          <input id="settings-key-input" class="field-input" type="password" placeholder="Optional: paste your Presage API key" autocomplete="off" />
+        </label>
+        <p id="settings-env-paths" class="micro-copy"></p>
+        <div class="report-actions">
+          <button id="settings-clear-btn" class="btn-outline" type="button">Clear Key</button>
+          <button id="settings-save-btn" class="btn-primary" type="button">Save Key</button>
+        </div>
       </div>
     </div>
 
@@ -37,24 +60,20 @@
         </div>
         <div class="help-list">
           <div class="help-item">
-            <strong>1. Studio (Live Breathing &amp; Focus)</strong>
-            <p>Sit in bright, even light facing the camera so face and upper chest are visible. Click <em>Start Camera</em> to adapt line spacing and tempo bar live.</p>
+            <strong>1. Pulse Drift (Live Bio Responsive Game)</strong>
+            <p>Click <em>Start Live Camera</em> (with a Presage key) or <em>Try Demo Mode</em> (clearly labelled simulated data), then play a 45 second round. Calm breathing widens your paddle and boosts score multiplier, while your live pulse rate controls orb speed and wave tempo.</p>
           </div>
           <div class="help-item">
-            <strong>2. Pulse Drift (Bio Responsive Game)</strong>
-            <p>Move your mouse or use Left and Right arrow keys to catch blue orbs and avoid red spikes. Calm breathing widens your paddle and boosts score multiplier.</p>
+            <strong>2. Studio (Adaptive Reading &amp; Reset)</strong>
+            <p>Use Presage SmartSpectra to adapt line spacing and tempo bar to your live breathing rate. Stopping after collecting real samples opens an After Activity Report.</p>
           </div>
           <div class="help-item">
-            <strong>3. Camera Lab (Eye, Skin &amp; Hair Check)</strong>
-            <p>Click <em>Start Camera &amp; Scan</em> inside Camera Lab, look straight ahead in neutral room lighting while the progress bar fills, and view live Eye, Skin, and Hair results plus your After Activity Report.</p>
+            <strong>3. Coach &amp; Log</strong>
+            <p>Review saved After Activity Reports, export CSV, and ask the built in coach questions. If Ollama is running locally (such as <code>qwen2.5:0.5b</code>), the coach uses it automatically.</p>
           </div>
           <div class="help-item">
-            <strong>4. Body Lab (BMR, BMI &amp; More)</strong>
-            <p>Enter height, weight, age, sex, and activity level to calculate BMR, BMI, daily calorie needs (TDEE), water intake, macro split, and heart rate zones.</p>
-          </div>
-          <div class="help-item">
-            <strong>5. Coach, Reports &amp; Local AI</strong>
-            <p>Every finished activity generates an <em>After Activity Report</em> saved in your Journal. Export CSV anytime. If Ollama is running locally (such as <code>qwen2.5:0.5b</code>), the Coach uses it automatically with zero API keys.</p>
+            <strong>4. Setting Your Presage API Key</strong>
+            <p>Click the top status chip to add a key locally, or set <code>PRESAGE_API_KEY</code> in your environment or a local <code>.env</code> file.</p>
           </div>
         </div>
       </div>
@@ -73,7 +92,7 @@
         <div id="report-metrics" class="report-grid"></div>
         <div id="report-findings" class="report-findings"></div>
         <div id="report-advice" class="insight-box"></div>
-        <p class="micro-copy">Wellness estimate only. Consult a qualified medical professional for health advice or diagnosis.</p>
+        <p class="micro-copy">Wellness and game experience only. Not intended for medical advice or diagnosis.</p>
         <div class="report-actions">
           <button id="report-copy-btn" class="btn-outline" type="button">Copy Summary</button>
           <button id="report-done-btn" class="btn-primary" type="button">Done</button>
@@ -87,21 +106,19 @@
           <img class="brand-logo" src="assets/logo.svg" alt="BioDrift logo" />
           <div>
             <h1>BioDrift</h1>
-            <p class="tagline">Adaptive wellness studio &amp; camera lab</p>
+            <p class="tagline">Breathing &amp; pulse driven game studio</p>
           </div>
         </div>
 
         <nav class="tab-bar" role="tablist" aria-label="Workspace views">
-          <button class="tab-btn active" data-tab="studio" type="button" role="tab">Studio</button>
-          <button class="tab-btn" data-tab="drift" type="button" role="tab">Pulse Drift</button>
-          <button class="tab-btn" data-tab="lab" type="button" role="tab">Camera Lab</button>
-          <button class="tab-btn" data-tab="body" type="button" role="tab">Body Lab</button>
+          <button class="tab-btn active" data-tab="drift" type="button" role="tab">Pulse Drift</button>
+          <button class="tab-btn" data-tab="studio" type="button" role="tab">Studio</button>
           <button class="tab-btn" data-tab="coach" type="button" role="tab">Coach &amp; Log</button>
         </nav>
 
         <div class="status-cluster">
-          <span id="engine-chip" class="chip">Local Ready</span>
-          <span id="mood-chip" class="chip blue">Settled</span>
+          <button id="engine-chip" class="chip chip-btn" type="button" title="Configure Presage API key">Setup Presage</button>
+          <span id="mood-chip" class="chip blue">Standby</span>
           <button id="help-btn" class="help-btn" type="button" title="Instructions" aria-label="Open instructions">?</button>
         </div>
       </header>
@@ -109,7 +126,33 @@
       <div id="notice-strip" class="notice hidden" role="status"></div>
 
       <main class="view-area">
-        <section id="tab-studio" class="tab-panel active">
+        <section id="tab-drift" class="tab-panel active">
+          <div class="sheet">
+            <div class="stage-top">
+              <div>
+                <p class="kicker">BIO RESPONSIVE MINI GAME</p>
+                <h2 class="section-title">Pulse Drift</h2>
+              </div>
+              <div class="game-hud">
+                <div class="hud-item"><span class="kicker">CADENCE</span><strong id="g-br" class="mono-num">0</strong></div>
+                <div class="hud-item"><span class="kicker">PULSE</span><strong id="g-hr" class="mono-num">0</strong></div>
+                <div class="hud-item"><span class="kicker">SCORE</span><strong id="g-score" class="mono-num">0</strong></div>
+                <div class="hud-item"><span class="kicker">BEST</span><strong id="g-best" class="mono-num">0</strong></div>
+                <div class="hud-item"><span class="kicker">FLOW</span><strong id="g-mult" class="mono-num">x1</strong></div>
+              </div>
+            </div>
+            <canvas id="drift-canvas" class="drift-canvas" width="960" height="390"></canvas>
+            <div class="game-controls">
+              <button id="game-cam-btn" class="btn-outline" type="button">Start Live Camera</button>
+              <button id="game-demo-btn" class="btn-outline" type="button">Try Demo Mode</button>
+              <button id="game-start-btn" class="btn-primary" type="button">Play 45s Round</button>
+              <button id="game-stop-btn" class="btn-outline" type="button" disabled>End Round</button>
+              <span id="game-hint" class="muted-text">Calm breathing widens your paddle and boosts multiplier. Live pulse drives orb speed and wave rhythm.</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-studio" class="tab-panel">
           <div class="studio-grid">
             <article class="sheet reading-stage" id="reading-stage">
               <div class="stage-top">
@@ -125,12 +168,12 @@
                 <p id="stage-kicker" class="kicker">ADAPTIVE FOCUS SURFACE</p>
                 <h2 id="stage-heading" class="stage-title">Steady your breath and let the page breathe with you.</h2>
                 <p id="stage-copy" class="stage-copy">
-                  As live camera sensing tracks your breathing rhythm, line spacing, tint, and the horizontal tempo bar adapt automatically to help keep you calm and focused.
+                  Connect your Presage SmartSpectra camera session to adapt line spacing, tint, and the horizontal tempo bar to your live breathing rate and pulse.
                 </p>
 
                 <div class="tempo-track">
                   <div id="tempo-fill" class="tempo-fill"></div>
-                  <span id="tempo-caption" class="tempo-label">Click Start Camera to adapt live</span>
+                  <span id="tempo-caption" class="tempo-label">Start Live Camera or Demo Mode to begin</span>
                 </div>
               </div>
 
@@ -166,7 +209,7 @@
                 </div>
                 <div class="cam-frame">
                   <video id="preview" autoplay muted playsinline></video>
-                  <span id="cam-placeholder" class="cam-empty">On device camera preview</span>
+                  <span id="cam-placeholder" class="cam-empty">On device Presage preview</span>
                 </div>
                 <div class="progress-wrap">
                   <div id="studio-progress-fill" class="progress-fill"></div>
@@ -176,10 +219,10 @@
                   <option value="">Default camera</option>
                 </select>
                 <div class="action-pair">
-                  <button id="start-btn" class="btn-primary" type="button">Start Camera</button>
+                  <button id="start-btn" class="btn-primary" type="button">Start Live Camera</button>
                   <button id="stop-btn" class="btn-outline" type="button" disabled>Stop</button>
                 </div>
-                <p class="micro-copy">No video saved or uploaded. Uses Local Optical mode offline, and upgrades to Presage SmartSpectra when configured in environment.</p>
+                <p class="micro-copy">No raw video saved or uploaded. SDK telemetry is opted out; Presage authentication contacts Presage servers when starting live sensing.</p>
               </div>
 
               <div class="sheet">
@@ -189,167 +232,9 @@
                 </div>
                 <canvas id="studio-wave" class="wave-canvas" width="380" height="110"></canvas>
                 <div id="live-insight" class="insight-box">
-                  Finish any session to open your detailed <strong>After Activity Report</strong>.
+                  Finish a session with live samples to open your <strong>After Activity Report</strong>.
                 </div>
               </div>
-            </aside>
-          </div>
-        </section>
-
-        <section id="tab-drift" class="tab-panel">
-          <div class="sheet">
-            <div class="stage-top">
-              <div>
-                <p class="kicker">BIO RESPONSIVE MINI GAME</p>
-                <h2 class="section-title">Pulse Drift</h2>
-              </div>
-              <div class="game-hud">
-                <div class="hud-item"><span class="kicker">SCORE</span><strong id="g-score" class="mono-num">0</strong></div>
-                <div class="hud-item"><span class="kicker">BEST</span><strong id="g-best" class="mono-num">0</strong></div>
-                <div class="hud-item"><span class="kicker">FLOW</span><strong id="g-mult" class="mono-num">x1</strong></div>
-              </div>
-            </div>
-            <canvas id="drift-canvas" class="drift-canvas" width="960" height="380"></canvas>
-            <div class="game-controls">
-              <button id="game-start-btn" class="btn-primary" type="button">Play 45s Round</button>
-              <button id="game-stop-btn" class="btn-outline" type="button" disabled>End Round</button>
-              <span id="game-hint" class="muted-text">Move mouse or Left and Right keys to catch blue orbs. Calm breath widens the paddle and boosts multiplier.</span>
-            </div>
-          </div>
-        </section>
-
-        <section id="tab-lab" class="tab-panel">
-          <div class="sheet">
-            <div class="stage-top">
-              <div>
-                <p class="kicker">OPTICAL WELLNESS SCANNER</p>
-                <h2 class="section-title">Camera Lab: Eye, Skin &amp; Hair</h2>
-              </div>
-              <div class="btn-inline">
-                <button id="lab-cam-btn" class="btn-outline" type="button">Start Camera</button>
-                <button id="lab-scan-btn" class="btn-primary" type="button">Scan Eye, Skin &amp; Hair</button>
-              </div>
-            </div>
-            <p class="muted-text lab-sub">
-              Uses real in memory optical analysis (RGB to Lab ITA° tone, Sobel texture variance, redness cluster %, left and right symmetry, and live blink detection). No video is saved.
-            </p>
-
-            <div class="lab-top-row">
-              <div class="lab-preview-box">
-                <video id="lab-preview" autoplay muted playsinline></video>
-                <span id="lab-cam-placeholder" class="cam-empty">Click Start Camera or Scan to preview here</span>
-              </div>
-              <div class="lab-progress-card">
-                <div class="row-between">
-                  <span class="kicker">SCAN PROGRESSION</span>
-                  <strong id="lab-progress-pct" class="mono-num">0%</strong>
-                </div>
-                <div class="progress-wrap large-progress">
-                  <div id="lab-progress-fill" class="progress-fill"></div>
-                </div>
-                <p id="lab-progress-text" class="muted-text">Ready. Face even light and click Scan Eye, Skin &amp; Hair.</p>
-                <p class="micro-copy">When the bar reaches 100%, all three cards update live and your After Activity Report opens.</p>
-              </div>
-            </div>
-
-            <div class="lab-grid">
-              <div class="lab-card">
-                <span class="kicker">EYE CHECK</span>
-                <div class="kv-list">
-                  <div class="kv"><span>Blinks &amp; Rate</span><strong id="lab-blinks">0 · 0 /min</strong></div>
-                  <div class="kv"><span>Eye Shade &amp; Light</span><strong id="lab-eye-color">Pending</strong></div>
-                  <div class="kv"><span>Vessel &amp; Redness Hint</span><strong id="lab-vessel">Pending</strong></div>
-                  <div class="kv"><span>Eye Report</span><strong id="lab-eye-report">Ready</strong></div>
-                </div>
-                <p class="micro-copy">Optical brightness and redness ratio only. Persistent redness or vision issues require an eye care doctor.</p>
-              </div>
-
-              <div class="lab-card">
-                <span class="kicker">SKIN CHECK</span>
-                <div class="kv-list">
-                  <div class="kv"><span>Skin Type &amp; Tone (ITA°)</span><strong id="lab-skin-tone">Pending</strong></div>
-                  <div class="kv"><span>Optical Melanin Index</span><strong id="lab-melanin">Pending</strong></div>
-                  <div class="kv"><span>Redness &amp; Blemish %</span><strong id="lab-acne">Pending</strong></div>
-                  <div class="kv"><span>Surface (Clear vs Rough)</span><strong id="lab-texture">Pending</strong></div>
-                </div>
-                <p id="lab-skin-rec" class="micro-copy">Tip: face even daylight for reliable optical skin tone estimates. Not a dermatology diagnosis.</p>
-              </div>
-
-              <div class="lab-card">
-                <span class="kicker">HAIR, HEAD &amp; SYMMETRY</span>
-                <div class="kv-list">
-                  <div class="kv"><span>Hair Tone &amp; Length Est.</span><strong id="lab-hair-tone">Pending</strong></div>
-                  <div class="kv"><span>Head / Brow / Jaw %</span><strong id="lab-hair-dist">Pending</strong></div>
-                  <div class="kv"><span>Head Shape &amp; Symmetry</span><strong id="lab-head-sym">Pending</strong></div>
-                  <div class="kv"><span>Head Fullness &amp; Fat Hint</span><strong id="lab-head-fat">Pending</strong></div>
-                </div>
-                <p id="lab-hair-note" class="micro-copy">DNA and genetic material cannot be read by a webcam; lab testing is required. Fullness guidance uses BMI wellness tips.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="tab-body" class="tab-panel">
-          <div class="body-grid">
-            <article class="sheet">
-              <p class="kicker">BODY METRICS CALCULATOR</p>
-              <h2 class="section-title">Height, Weight &amp; Energy</h2>
-              <form id="body-form" class="body-form">
-                <div class="form-row">
-                  <label class="field-group">
-                    <span>Height (cm)</span>
-                    <input id="b-height" class="field-input" type="number" min="100" max="240" value="172" required />
-                  </label>
-                  <label class="field-group">
-                    <span>Weight (kg)</span>
-                    <input id="b-weight" class="field-input" type="number" min="25" max="260" step="0.1" value="68" required />
-                  </label>
-                </div>
-                <div class="form-row">
-                  <label class="field-group">
-                    <span>Age (years)</span>
-                    <input id="b-age" class="field-input" type="number" min="10" max="110" value="23" required />
-                  </label>
-                  <label class="field-group">
-                    <span>Sex</span>
-                    <select id="b-sex" class="field-select">
-                      <option value="male">Male</option>
-                      <option value="female">Female</option>
-                    </select>
-                  </label>
-                </div>
-                <label class="field-group">
-                  <span>Activity Level</span>
-                  <select id="b-activity" class="field-select">
-                    <option value="1.2">Sedentary (desk work, little exercise)</option>
-                    <option value="1.375">Light (1 to 3 days/week)</option>
-                    <option value="1.55" selected>Moderate (3 to 5 days/week)</option>
-                    <option value="1.725">Active (6 to 7 days/week)</option>
-                    <option value="1.9">Very Active (hard training or physical job)</option>
-                  </select>
-                </label>
-                <div class="action-pair wide-pair">
-                  <button class="btn-primary" type="submit">Calculate &amp; Open Report</button>
-                  <button id="body-reset-btn" class="btn-outline" type="button">Reset</button>
-                </div>
-              </form>
-            </article>
-
-            <aside class="sheet">
-              <span class="kicker">YOUR SNAPSHOT</span>
-              <div class="body-results">
-                <div class="result-tile"><span class="kicker">BMR (RESTING)</span><strong id="r-bmr" class="metric-num">0</strong><span class="unit">kcal/day</span></div>
-                <div class="result-tile"><span class="kicker">TDEE (DAILY)</span><strong id="r-tdee" class="metric-num">0</strong><span class="unit">kcal/day</span></div>
-                <div class="result-tile"><span class="kicker">BMI</span><strong id="r-bmi" class="metric-num">0</strong><span id="r-bmi-cat" class="unit">category</span></div>
-                <div class="result-tile"><span class="kicker">DAILY WATER</span><strong id="r-water" class="metric-num">0</strong><span class="unit">L/day</span></div>
-              </div>
-              <div class="kv-list body-extra">
-                <div class="kv"><span>Healthy Weight Range</span><strong id="r-range">Pending</strong></div>
-                <div class="kv"><span>Balanced Macros (P / C / F)</span><strong id="r-macros">Pending</strong></div>
-                <div class="kv"><span>Est. Max Heart Rate</span><strong id="r-maxhr">Pending</strong></div>
-                <div class="kv"><span>Fat Burn Zone (60% to 70%)</span><strong id="r-zone2">Pending</strong></div>
-              </div>
-              <div id="r-tip" class="insight-box">Enter your stats to unlock tailored BMR, hydration, and facial fullness reduction tips.</div>
             </aside>
           </div>
         </section>
@@ -359,23 +244,23 @@
             <article class="sheet">
               <div class="row-between">
                 <div>
-                  <p class="kicker">OFFLINE AI COACH</p>
+                  <p class="kicker">LOCAL COACH</p>
                   <h2 class="section-title">Ask BioDrift</h2>
                 </div>
                 <span id="llm-badge" class="chip">Built in Coach</span>
               </div>
               <div id="coach-thread" class="coach-thread">
                 <div class="bubble bot">
-                  Hi! I review your breathing cadence, Camera Lab scans, Pulse Drift scores, and Body Lab BMR and BMI right on your device. If Ollama is running locally (such as <code>qwen2.5:0.5b</code> or <code>llama3.2:1b</code>), I switch to it automatically with zero API keys.
+                  Hi! I review your live Presage breathing rate, pulse, and Pulse Drift scores on your device. If Ollama is running locally (such as <code>qwen2.5:0.5b</code> or <code>llama3.2:1b</code>), I use it automatically with zero API keys.
                 </div>
               </div>
               <div class="quick-prompts">
-                <button class="pill-btn quick-q" data-q="Give me a summary of my latest metrics." type="button">Latest summary</button>
-                <button class="pill-btn quick-q" data-q="How can I safely reduce facial fullness and improve energy?" type="button">Face fullness tips</button>
-                <button class="pill-btn quick-q" data-q="How do I lower eye strain and improve skin clarity?" type="button">Eye &amp; skin tips</button>
+                <button class="pill-btn quick-q" data-q="Give me a summary of my latest session." type="button">Latest summary</button>
+                <button class="pill-btn quick-q" data-q="How do breathing and pulse affect Pulse Drift?" type="button">How the game works</button>
+                <button class="pill-btn quick-q" data-q="Give me a calm pacing tip." type="button">Pacing tip</button>
               </div>
               <form id="coach-form" class="coach-input-row">
-                <input id="coach-input" class="field-input" type="text" placeholder="Ask about BMR, breathing, eye rest, skin, or game tips..." autocomplete="off" />
+                <input id="coach-input" class="field-input" type="text" placeholder="Ask about your breathing, pulse, or game score..." autocomplete="off" />
                 <button class="btn-primary" type="submit">Ask</button>
               </form>
             </article>
@@ -392,7 +277,7 @@
                 </div>
               </div>
               <div id="journal-list" class="journal-list">
-                <p class="muted-text">No reports yet. Complete any activity to generate one.</p>
+                <p class="muted-text">No reports yet. Complete an activity to generate one.</p>
               </div>
             </aside>
           </div>
@@ -400,8 +285,8 @@
       </main>
 
       <footer class="foot">
-        <span>BioDrift Wellness Tool · Not medical advice; seek a qualified doctor for health concerns.</span>
-        <span id="ollama-note">Offline coach active · Zero keys in source</span>
+        <span>BioDrift · Powered by Presage SmartSpectra · Not a medical device.</span>
+        <span id="ollama-note">Telemetry opt out enabled · On device processing</span>
       </footer>
     </div>
 

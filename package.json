@@ -1,12 +1,13 @@
 {
   "name": "biodrift-studio",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "BioDrift: warm editorial bio-adaptive studio, breath-synced drift game, and local AI coach.",
   "author": "JasonMomanyi",
   "main": "main.js",
   "scripts": {
     "build": "esbuild renderer.js --bundle --outfile=dist/renderer.bundle.js --platform=browser --format=iife --minify --log-level=warning && esbuild preload.js --bundle --outfile=dist/preload.bundle.js --platform=node --external:electron --minify --log-level=warning",
+    "test": "node --test tests/*.test.js",
     "start": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --x64 --publish never",
     "dist:mac": "npm run build && electron-builder --mac --arm64 --publish never",

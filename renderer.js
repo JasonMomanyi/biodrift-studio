@@ -6,14 +6,18 @@ const {
     ValidationCode,
     breathingMetrics,
     cardioMetrics,
-    faceMetrics,
 } = require('@smartspectra/node-sdk/renderer');
 const { decodeMetrics } = require('@smartspectra/node-sdk/messages');
+const {
+    computeSteadiness,
+    classifyMood,
+    computeDriftParams,
+    buildStudioReport,
+} = require('./core');
 
-const JOURNAL_KEY = 'biodrift_journal_v2';
-const BEST_KEY = 'biodrift_drift_best_v2';
-const BODY_KEY = 'biodrift_body_v1';
-const SKIP_NOTICE_KEY = 'biodrift_skip_notice_v1';
+const JOURNAL_KEY = 'biodrift_journal_v3';
+const BEST_KEY = 'biodrift_drift_best_v3';
+const SKIP_NOTICE_KEY = 'biodrift_skip_notice_v2';
 const MAX_JOURNAL = 24;
 
 const PRESETS = {
@@ -21,19 +25,19 @@ const PRESETS = {
         seconds: 60,
         kicker: 'ADAPTIVE FOCUS SURFACE',
         title: 'Steady your breath and let the page breathe with you.',
-        copy: 'As live camera sensing tracks your breathing rhythm, line spacing, tint, and the horizontal tempo bar adapt automatically to help keep you calm and clear-headed.',
+        copy: 'Connect your Presage SmartSpectra camera session to adapt line spacing, tint, and the horizontal tempo bar to your live breathing rate and pulse.',
     },
     sprint: {
         seconds: 180,
         kicker: 'CALM FOCUS SPRINT',
         title: 'Stay relaxed, shoulders low, attention clear.',
-        copy: 'Keep your gaze soft and jaw unclenched. BioDrift tracks cadence steadiness and produces an After-Activity Report when your sprint finishes.',
+        copy: 'Keep your gaze soft and jaw unclenched. BioDrift tracks live cadence steadiness and creates an After Activity Report when your sprint finishes.',
     },
     reset: {
         seconds: 45,
         kicker: 'QUICK BREATH RESET',
         title: 'Ease out slowly on every exhale.',
-        copy: 'Follow the horizontal blue bar smoothly across the card. Gentle, longer exhales help bring elevated breathing back toward a calm baseline.',
+        copy: 'Follow the horizontal blue bar smoothly across the card. Gentle, longer exhales help settle elevated breathing.',
     },
 };
 
@@ -43,6 +47,12 @@ const els = {
     disclaimerModal: $('disclaimer-modal'),
     skipDisclaimerCheck: $('skip-disclaimer-check'),
     disclaimerAcceptBtn: $('disclaimer-accept-btn'),
+    settingsModal: $('settings-modal'),
+    settingsCloseBtn: $('settings-close-btn'),
+    settingsKeyInput: $('settings-key-input'),
+    settingsEnvPaths: $('settings-env-paths'),
+    settingsSaveBtn: $('settings-save-btn'),
+    settingsClearBtn: $('settings-clear-btn'),
     helpBtn: $('help-btn'),
     helpModal: $('help-modal'),
     helpCloseBtn: $('help-close-btn'),
@@ -57,10 +67,8 @@ const els = {
     reportAdvice: $('report-advice'),
     tabs: Array.from(document.querySelectorAll('.tab-btn')),
     panels: {
-        studio: $('tab-studio'),
         drift: $('tab-drift'),
-        lab: $('tab-lab'),
-        body: $('tab-body'),
+        studio: $('tab-studio'),
         coach: $('tab-coach'),
     },
     presetBtns: Array.from(document.querySelectorAll('[data-preset]')),
@@ -90,50 +98,16 @@ const els = {
     sampleMeta: $('sample-meta'),
     liveInsight: $('live-insight'),
     gameCanvas: $('drift-canvas'),
+    gameCamBtn: $('game-cam-btn'),
+    gameDemoBtn: $('game-demo-btn'),
     gameStartBtn: $('game-start-btn'),
     gameStopBtn: $('game-stop-btn'),
+    gameBr: $('g-br'),
+    gameHr: $('g-hr'),
     gameScore: $('g-score'),
     gameBest: $('g-best'),
     gameMult: $('g-mult'),
     gameHint: $('game-hint'),
-    labPreview: $('lab-preview'),
-    labCamPlaceholder: $('lab-cam-placeholder'),
-    labProgressPct: $('lab-progress-pct'),
-    labProgressFill: $('lab-progress-fill'),
-    labProgressText: $('lab-progress-text'),
-    labCamBtn: $('lab-cam-btn'),
-    labScanBtn: $('lab-scan-btn'),
-    labBlinks: $('lab-blinks'),
-    labEyeColor: $('lab-eye-color'),
-    labVessel: $('lab-vessel'),
-    labEyeReport: $('lab-eye-report'),
-    labSkinTone: $('lab-skin-tone'),
-    labMelanin: $('lab-melanin'),
-    labAcne: $('lab-acne'),
-    labTexture: $('lab-texture'),
-    labSkinRec: $('lab-skin-rec'),
-    labHairTone: $('lab-hair-tone'),
-    labHairDist: $('lab-hair-dist'),
-    labHeadSym: $('lab-head-sym'),
-    labHeadFat: $('lab-head-fat'),
-    labHairNote: $('lab-hair-note'),
-    bodyForm: $('body-form'),
-    bodyResetBtn: $('body-reset-btn'),
-    bHeight: $('b-height'),
-    bWeight: $('b-weight'),
-    bAge: $('b-age'),
-    bSex: $('b-sex'),
-    bActivity: $('b-activity'),
-    rBmr: $('r-bmr'),
-    rTdee: $('r-tdee'),
-    rBmi: $('r-bmi'),
-    rBmiCat: $('r-bmi-cat'),
-    rWater: $('r-water'),
-    rRange: $('r-range'),
-    rMacros: $('r-macros'),
-    rMaxHr: $('r-maxhr'),
-    rZone2: $('r-zone2'),
-    rTip: $('r-tip'),
     llmBadge: $('llm-badge'),
     ollamaNote: $('ollama-note'),
     coachThread: $('coach-thread'),
@@ -148,32 +122,25 @@ const els = {
 const state = {
     hasPresage: false,
     apiKey: '',
+    envPaths: [],
     ollama: { available: false, model: '' },
     preset: 'reading',
     sdk: null,
     stream: null,
-    opticalTimer: null,
+    demoTimer: null,
     clockTimer: null,
     sessionEndMs: 0,
-    startedAtMs: 0,
     running: false,
+    isDemo: false,
     latestBr: null,
     latestHr: null,
     brHistory: [],
     waveHistory: [],
     fpsMarks: [],
-    blinkCount: 0,
-    prevBlinkDetected: false,
-    lastBlinkTs: -1,
-    prevEyeLuma: null,
-    lastOptBlinkMs: 0,
-    mood: 'Settled',
+    mood: 'Standby',
     tempoPhase: 0,
     tempoAnimId: null,
     lastReportText: '',
-    lastScan: null,
-    scanRunning: false,
-    bodyMetrics: null,
     game: {
         active: false,
         rafId: null,
@@ -229,93 +196,94 @@ function openReport(report) {
         p.textContent = `• ${line}`;
         els.reportFindings.appendChild(p);
     }
-    els.reportAdvice.textContent = report.advice || 'Keep building steady daily wellness habits.';
+    els.reportAdvice.textContent = report.advice || '';
     state.lastReportText = [
         `BioDrift Report | ${report.title}`,
         `${report.kind} (${report.when})`,
         ...(report.metrics || []).map((m) => `${m.label}: ${m.value}`),
         ...(report.findings || []).map((f) => `* ${f}`),
         `Advice: ${report.advice || ''}`,
-        'Note: Wellness estimate only, not medical advice.',
+        'Note: Wellness and game experience only, not medical advice.',
     ].join('\n');
     els.reportModal.classList.remove('hidden');
 }
 
-function setActiveTab(name) {
-    for (const btn of els.tabs) {
-        btn.classList.toggle('active', btn.dataset.tab === name);
-    }
-    for (const [key, panel] of Object.entries(els.panels)) {
-        panel.classList.toggle('active', key === name);
-    }
-    if (name === 'drift' && !state.game.active) {
-        drawDriftIdle();
-    }
-}
-
-function applyPreset(name) {
-    const preset = PRESETS[name] || PRESETS.reading;
-    state.preset = name;
-    for (const btn of els.presetBtns) {
-        btn.classList.toggle('active', btn.dataset.preset === name);
-    }
-    els.stageKicker.textContent = preset.kicker;
-    els.stageHeading.textContent = preset.title;
-    els.stageCopy.textContent = preset.copy;
-    if (!state.running) {
-        els.sessionClock.textContent = fmtTime(preset.seconds);
+function updateEngineChip() {
+    if (state.isDemo) {
+        els.engineChip.textContent = 'Demo Mode (Simulated)';
+        els.engineChip.className = 'chip chip-btn warn';
+    } else if (state.hasPresage) {
+        els.engineChip.textContent = state.running ? 'Presage Live' : 'Presage Ready';
+        els.engineChip.className = 'chip chip-btn blue';
+    } else {
+        els.engineChip.textContent = 'Setup Presage Key';
+        els.engineChip.className = 'chip chip-btn';
     }
 }
 
-function computeSteadiness() {
-    const vals = state.brHistory;
-    if (vals.length === 0) return null;
-    const recent = vals.slice(-18);
-    const avg = recent.reduce((a, b) => a + b, 0) / recent.length;
-    const std = Math.sqrt(recent.reduce((s, v) => s + (v - avg) * (v - avg), 0) / recent.length);
-    const score = Math.round(Math.max(35, Math.min(99, 98 - std * 6 - Math.max(0, avg - 17) * 2.5)));
-    return { avg, std, score };
+function resetLiveMetrics() {
+    state.latestBr = null;
+    state.latestHr = null;
+    state.brHistory.length = 0;
+    state.waveHistory.length = 0;
+    state.fpsMarks.length = 0;
+    state.mood = 'Standby';
+    els.mBr.textContent = '0';
+    els.mHr.textContent = '0';
+    els.mSteady.textContent = '0';
+    els.mFps.textContent = '0';
+    els.gameBr.textContent = '0';
+    els.gameHr.textContent = '0';
+    els.sampleMeta.textContent = '0 pts';
+    els.moodChip.textContent = 'Standby';
+    els.moodChip.className = 'chip blue';
+    els.stage.classList.remove('state-warm', 'state-calm');
+    els.stageCopy.style.lineHeight = '1.65';
+    drawStudioWave();
 }
 
 function updateAdaptation() {
-    const st = computeSteadiness();
+    const st = computeSteadiness(state.brHistory);
     if (!st) {
-        state.mood = 'Settled';
-        els.moodChip.textContent = 'Settled';
+        state.mood = 'Standby';
+        els.moodChip.textContent = 'Standby';
         els.moodChip.className = 'chip blue';
-        els.stage.classList.remove('state-warm', 'state-calm');
-        els.stageCopy.style.lineHeight = '1.65';
         return;
     }
 
+    const mood = classifyMood(st.avg);
+    state.mood = mood;
     els.mSteady.textContent = String(st.score);
-    if (state.latestBr != null) els.mBr.textContent = state.latestBr.toFixed(1);
-    if (state.latestHr != null) els.mHr.textContent = state.latestHr.toFixed(0);
+    if (state.latestBr != null) {
+        const brTxt = state.latestBr.toFixed(1);
+        els.mBr.textContent = brTxt;
+        els.gameBr.textContent = brTxt;
+    }
+    if (state.latestHr != null) {
+        const hrTxt = state.latestHr.toFixed(0);
+        els.mHr.textContent = hrTxt;
+        els.gameHr.textContent = hrTxt;
+    }
     els.sampleMeta.textContent = `${state.brHistory.length} pts`;
+    els.moodChip.textContent = state.isDemo ? `${mood} (Demo)` : mood;
 
-    if (st.avg <= 15.5) {
-        state.mood = 'Settled';
-        els.moodChip.textContent = 'Settled';
+    if (mood === 'Settled') {
         els.moodChip.className = 'chip blue';
         els.stage.classList.add('state-calm');
         els.stage.classList.remove('state-warm');
         els.stageCopy.style.lineHeight = '1.68';
-        els.liveInsight.textContent = 'Smooth breathing cadence detected. Ideal state for reading or Pulse Drift.';
-    } else if (st.avg <= 19.5) {
-        state.mood = 'Focused';
-        els.moodChip.textContent = 'Focused';
+        els.liveInsight.textContent = 'Calm breathing detected. Pulse Drift collector widened with bonus multiplier.';
+    } else if (mood === 'Focused') {
         els.moodChip.className = 'chip blue';
         els.stage.classList.remove('state-warm', 'state-calm');
         els.stageCopy.style.lineHeight = '1.78';
-        els.liveInsight.textContent = 'Balanced pace. Lengthen exhales slightly to raise steadiness.';
+        els.liveInsight.textContent = 'Balanced pace. Smooth exhales raise steadiness and game score multiplier.';
     } else {
-        state.mood = 'Restless';
-        els.moodChip.textContent = 'Restless';
         els.moodChip.className = 'chip warn';
         els.stage.classList.add('state-warm');
         els.stage.classList.remove('state-calm');
         els.stageCopy.style.lineHeight = '1.9';
-        els.liveInsight.textContent = 'Cadence elevated. Page spacing widened automatically. Try a Quick Reset.';
+        els.liveInsight.textContent = 'Elevated cadence. Line spacing widened automatically. Try a Quick Reset.';
     }
 }
 
@@ -345,7 +313,7 @@ function drawStudioWave() {
         if (v > max) max = v;
     }
     const span = max - min < 0.001 ? 1 : max - min;
-    ctx.strokeStyle = state.mood === 'Restless' ? '#b9382c' : '#1860a8';
+    ctx.strokeStyle = state.mood === 'Elevated' ? '#b9382c' : '#1860a8';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     for (let i = 0; i < pts.length; i++) {
@@ -364,7 +332,7 @@ function startTempoLoop() {
         if (!state.running) return;
         const dt = (now - prev) / 1000;
         prev = now;
-        const cycleSec = state.mood === 'Restless' ? 10 : 8;
+        const cycleSec = state.mood === 'Elevated' ? 10 : 8;
         state.tempoPhase = (state.tempoPhase + dt / cycleSec) % 1;
         const inhale = state.tempoPhase < 0.45;
         const pct = inhale ? (state.tempoPhase / 0.45) * 100 : (1 - (state.tempoPhase - 0.45) / 0.55) * 100;
@@ -381,7 +349,29 @@ function stopTempoLoop() {
         state.tempoAnimId = null;
     }
     els.tempoFill.style.width = '20%';
-    els.tempoCaption.textContent = 'Click Start Camera to adapt live';
+    els.tempoCaption.textContent = 'Start Live Camera or Demo Mode to begin';
+}
+
+function setActiveTab(name) {
+    for (const btn of els.tabs) {
+        btn.classList.toggle('active', btn.dataset.tab === name);
+    }
+    for (const [key, panel] of Object.entries(els.panels)) {
+        panel.classList.toggle('active', key === name);
+    }
+    if (name === 'drift' && !state.game.active) drawDriftIdle();
+}
+
+function applyPreset(name) {
+    const preset = PRESETS[name] || PRESETS.reading;
+    state.preset = name;
+    for (const btn of els.presetBtns) {
+        btn.classList.toggle('active', btn.dataset.preset === name);
+    }
+    els.stageKicker.textContent = preset.kicker;
+    els.stageHeading.textContent = preset.title;
+    els.stageCopy.textContent = preset.copy;
+    if (!state.running) els.sessionClock.textContent = fmtTime(preset.seconds);
 }
 
 function loadJournal() {
@@ -414,7 +404,7 @@ function renderJournal() {
     if (items.length === 0) {
         const p = document.createElement('p');
         p.className = 'muted-text';
-        p.textContent = 'No reports yet. Complete any activity to generate one.';
+        p.textContent = 'No reports yet. Complete an activity to generate one.';
         els.journalList.appendChild(p);
         return;
     }
@@ -437,7 +427,7 @@ function renderJournal() {
         const bar = document.createElement('div');
         bar.className = 'journal-bar';
         const fill = document.createElement('span');
-        fill.style.width = `${Math.max(10, Math.min(100, Number(item.score) || 70))}%`;
+        fill.style.width = `${Math.max(0, Math.min(100, Number(item.score) || 0))}%`;
         bar.appendChild(fill);
         card.appendChild(row);
         card.appendChild(detail);
@@ -466,201 +456,104 @@ async function refreshCameras() {
     } catch {}
 }
 
-function updateBlinkUi() {
-    const mins = state.startedAtMs > 0 ? Math.max(0.1, (Date.now() - state.startedAtMs) / 60000) : 0;
-    const rate = mins > 0 ? Math.round(state.blinkCount / mins) : 0;
-    els.labBlinks.textContent = mins > 0 ? `${state.blinkCount} · ${rate} /min` : String(state.blinkCount);
+function setRunningButtons(active) {
+    els.startBtn.disabled = active;
+    els.stopBtn.disabled = !active;
+    els.gameCamBtn.textContent = active && !state.isDemo ? 'Stop Camera' : 'Start Live Camera';
+    els.gameDemoBtn.textContent = active && state.isDemo ? 'Stop Demo' : 'Try Demo Mode';
 }
 
-function startLocalOptical() {
-    els.engineChip.textContent = 'Local Optical';
-    els.engineChip.className = 'chip blue';
-    els.sensorState.textContent = 'Optical active';
-
-    const video = els.preview;
-    const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 48;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-    let prevLuma = null;
-    let smoothed = 0;
-    let lastSign = 0;
-    const peaks = [];
-    let frames = 0;
-    let fpsStamp = performance.now();
-
-    state.opticalTimer = setInterval(() => {
-        if (!state.running || !video.videoWidth) return;
-        ctx.drawImage(video, 0, 0, 64, 48);
-
-        const chest = ctx.getImageData(16, 26, 32, 18).data;
-        let sum = 0;
-        for (let i = 0; i < chest.length; i += 4) {
-            sum += 0.299 * chest[i] + 0.587 * chest[i + 1] + 0.114 * chest[i + 2];
-        }
-        const mean = sum / (32 * 18);
-
-        const eye = ctx.getImageData(20, 14, 24, 8).data;
-        let eSum = 0;
-        for (let i = 0; i < eye.length; i += 4) {
-            eSum += 0.299 * eye[i] + 0.587 * eye[i + 1] + 0.114 * eye[i + 2];
-        }
-        const eMean = eSum / (24 * 8);
-        const now = performance.now();
-        if (state.prevEyeLuma !== null && state.prevEyeLuma - eMean > 4.2 && now - state.lastOptBlinkMs > 380) {
-            state.blinkCount += 1;
-            state.lastOptBlinkMs = now;
-            updateBlinkUi();
-        }
-        state.prevEyeLuma = state.prevEyeLuma === null ? eMean : state.prevEyeLuma * 0.6 + eMean * 0.4;
-
-        frames += 1;
-        if (now - fpsStamp >= 1000) {
-            els.mFps.textContent = String(Math.round((frames * 1000) / (now - fpsStamp)));
-            frames = 0;
-            fpsStamp = now;
-        }
-
-        if (prevLuma === null) {
-            prevLuma = mean;
-            return;
-        }
-        smoothed = smoothed * 0.72 + (mean - prevLuma) * 0.28;
-        prevLuma = mean;
-        state.waveHistory.push(smoothed * 12);
-        if (state.waveHistory.length > 96) state.waveHistory.shift();
-        drawStudioWave();
-
-        const sign = smoothed > 0.04 ? 1 : smoothed < -0.04 ? -1 : lastSign;
-        if (lastSign === 1 && sign === -1 && (peaks.length === 0 || now - peaks[peaks.length - 1] > 1800)) {
-            peaks.push(now);
-            while (peaks.length > 0 && now - peaks[0] > 30000) peaks.shift();
-            if (peaks.length >= 2) {
-                const span = (peaks[peaks.length - 1] - peaks[0]) / 1000;
-                const estBr = ((peaks.length - 1) / span) * 60;
-                if (estBr >= 6 && estBr <= 32) {
-                    state.latestBr = estBr;
-                    state.brHistory.push(estBr);
-                    if (state.brHistory.length > 180) state.brHistory.shift();
-                    updateAdaptation();
-                }
-            }
-        }
-        lastSign = sign;
-    }, 100);
+function stopSdkSafe() {
+    if (!state.sdk) return;
+    const cur = state.sdk;
+    state.sdk = null;
+    cur.stop().catch(() => {}).finally(() => {
+        try { cur.destroy(); } catch {}
+    });
 }
 
-async function startPresageSdk(stream) {
-    els.engineChip.textContent = 'Presage Live';
-    els.engineChip.className = 'chip blue';
-    els.sensorState.textContent = 'Starting SDK';
-
-    const sdk = new SmartSpectraSDK({
-        apiKey: state.apiKey,
-        requestedMetrics: [...breathingMetrics, ...cardioMetrics, ...faceMetrics],
-        enableAccumulatedOutput: false,
-        enableTelemetry: false,
-    });
-    state.sdk = sdk;
-
-    sdk.on('processingStatus', (status) => {
-        if (status === ProcessingStatus.kRunning) els.sensorState.textContent = 'Live rPPG';
-        else if (status === ProcessingStatus.kStarting) els.sensorState.textContent = 'Calibrating';
-    });
-
-    sdk.on('validationStatus', (code, _ts, hint) => {
-        if (code === ValidationCode.kOk) els.sensorState.textContent = 'Tracking';
-        else if (hint) els.sensorState.textContent = hint.slice(0, 26);
-    });
-
-    sdk.on('frameSentThrough', (sent) => {
-        if (!sent) return;
-        const now = performance.now();
-        state.fpsMarks.push(now);
-        while (state.fpsMarks.length > 0 && now - state.fpsMarks[0] > 2000) state.fpsMarks.shift();
-        if (state.fpsMarks.length >= 2) {
-            const sec = (now - state.fpsMarks[0]) / 1000;
-            if (sec > 0.25) els.mFps.textContent = String(Math.round((state.fpsMarks.length - 1) / sec));
+function stopStreamSafe() {
+    if (state.stream) {
+        for (const t of state.stream.getTracks()) {
+            try { t.stop(); } catch {}
         }
-    });
-
-    sdk.on('metrics', (buf) => {
-        try {
-            const m = decodeMetrics(buf);
-            if (Array.isArray(m.breathing?.rate) && m.breathing.rate.length > 0) {
-                const v = m.breathing.rate[m.breathing.rate.length - 1].value;
-                if (Number.isFinite(v)) {
-                    state.latestBr = v;
-                    state.brHistory.push(v);
-                    if (state.brHistory.length > 180) state.brHistory.shift();
-                    updateAdaptation();
-                }
-            }
-            if (Array.isArray(m.breathing?.upperTrace)) {
-                for (const item of m.breathing.upperTrace) {
-                    if (Number.isFinite(item.value)) {
-                        state.waveHistory.push(item.value);
-                        if (state.waveHistory.length > 96) state.waveHistory.shift();
-                    }
-                }
-                drawStudioWave();
-            }
-            if (Array.isArray(m.cardio?.pulseRate) && m.cardio.pulseRate.length > 0) {
-                const hr = m.cardio.pulseRate[m.cardio.pulseRate.length - 1].value;
-                if (Number.isFinite(hr)) state.latestHr = hr;
-            }
-            if (Array.isArray(m.face?.blinking)) {
-                for (const b of m.face.blinking) {
-                    const ts = typeof b.timestamp === 'number' ? b.timestamp : Number(b.timestamp || 0);
-                    if (ts <= state.lastBlinkTs) continue;
-                    state.lastBlinkTs = ts;
-                    const d = Boolean(b.detected);
-                    if (d && !state.prevBlinkDetected) state.blinkCount += 1;
-                    state.prevBlinkDetected = d;
-                }
-                updateBlinkUi();
-            }
-        } catch {}
-    });
-
-    sdk.on('error', (_code, msg) => {
-        const cur = state.sdk;
-        state.sdk = null;
-        if (cur) cur.stop().catch(() => {}).finally(() => { try { cur.destroy(); } catch {} });
-        if (state.running && state.stream) {
-            showNotice(`Presage unavailable (${msg}). Switched to Local Optical mode.`);
-            startLocalOptical();
-        }
-    });
-
-    sdk.useMediaStream(stream);
-    await sdk.start();
+        state.stream = null;
+    }
+    els.preview.srcObject = null;
+    els.camPlaceholder.classList.remove('hidden');
 }
 
-async function startCamera() {
-    if (state.running) return;
-    showNotice('');
-    state.running = true;
-    state.startedAtMs = Date.now();
-    state.brHistory.length = 0;
-    state.waveHistory.length = 0;
-    state.fpsMarks.length = 0;
-    state.latestBr = null;
-    state.latestHr = null;
-    state.blinkCount = 0;
-    state.prevBlinkDetected = false;
-    state.lastBlinkTs = -1;
-    state.prevEyeLuma = null;
-    els.mBr.textContent = '0';
-    els.mHr.textContent = '0';
-    els.mSteady.textContent = '0';
-    els.mFps.textContent = '0';
+function startClock() {
+    if (state.clockTimer) clearInterval(state.clockTimer);
+    const preset = PRESETS[state.preset] || PRESETS.reading;
+    const totalSec = preset.seconds;
+    state.sessionEndMs = Date.now() + totalSec * 1000;
     els.studioProgressFill.style.width = '0%';
     els.studioProgressLabel.textContent = 'Session progress: 0%';
-    els.startBtn.disabled = true;
-    els.stopBtn.disabled = false;
-    els.labCamBtn.textContent = 'Stop Camera';
+    els.clockTimer = setInterval(() => {
+        const left = Math.max(0, (state.sessionEndMs - Date.now()) / 1000);
+        const pct = Math.round(Math.max(0, Math.min(100, ((totalSec - left) / totalSec) * 100)));
+        els.studioProgressFill.style.width = `${pct}%`;
+        els.studioProgressLabel.textContent = `Session progress: ${pct}%`;
+        els.sessionClock.textContent = fmtTime(left);
+        if (left <= 0) stopSession(true);
+    }, 250);
+}
+
+function startDemoMode() {
+    if (state.running && state.isDemo) {
+        stopSession(true);
+        return;
+    }
+    stopSession(false);
+    showNotice('Demo Mode active: simulated breathing and pulse values are driving the UI and Pulse Drift (no camera required).');
+    resetLiveMetrics();
+    state.running = true;
+    state.isDemo = true;
+    updateEngineChip();
+    setRunningButtons(true);
+    els.sensorState.textContent = 'Simulated Demo';
+    els.mFps.textContent = '30';
+
+    let t = 0;
+    state.demoTimer = setInterval(() => {
+        if (!state.running || !state.isDemo) return;
+        t += 0.35;
+        const simBr = 14 + Math.sin(t * 0.45) * 4.2;
+        const simHr = 68 + Math.sin(t * 0.32) * 16;
+        state.latestBr = simBr;
+        state.latestHr = simHr;
+        state.brHistory.push(simBr);
+        if (state.brHistory.length > 180) state.brHistory.shift();
+        state.waveHistory.push(Math.sin(t * 1.4));
+        if (state.waveHistory.length > 96) state.waveHistory.shift();
+        drawStudioWave();
+        updateAdaptation();
+    }, 350);
+
+    startTempoLoop();
+    startClock();
+}
+
+async function startLivePresage() {
+    if (state.running && !state.isDemo) {
+        stopSession(true);
+        return;
+    }
+    if (!state.hasPresage || !state.apiKey) {
+        openSettingsModal();
+        showNotice('Add a Presage API key to stream live breathing and pulse, or click Try Demo Mode to preview.');
+        return;
+    }
+
+    stopSession(false);
+    showNotice('');
+    resetLiveMetrics();
+    state.running = true;
+    state.isDemo = false;
+    updateEngineChip();
+    setRunningButtons(true);
+    els.sensorState.textContent = 'Starting SDK';
 
     try {
         const selected = els.cameraSelect.value;
@@ -674,378 +567,126 @@ async function startCamera() {
         els.preview.srcObject = stream;
         els.camPlaceholder.classList.add('hidden');
         els.preview.play().catch(() => {});
-        els.labPreview.srcObject = stream;
-        els.labCamPlaceholder.classList.add('hidden');
-        els.labPreview.play().catch(() => {});
         refreshCameras();
 
-        if (state.hasPresage && state.apiKey) {
-            try {
-                await startPresageSdk(stream);
-            } catch {
-                showNotice('Presage offline. Using Local Optical mode.');
-                startLocalOptical();
-            }
-        } else {
-            startLocalOptical();
-        }
+        const sdk = new SmartSpectraSDK({
+            apiKey: state.apiKey,
+            requestedMetrics: [...breathingMetrics, ...cardioMetrics],
+            enableAccumulatedOutput: false,
+            enableTelemetry: false,
+        });
+        state.sdk = sdk;
 
-        const preset = PRESETS[state.preset] || PRESETS.reading;
-        const totalSec = preset.seconds;
-        state.sessionEndMs = Date.now() + totalSec * 1000;
+        sdk.on('processingStatus', (status) => {
+            if (status === ProcessingStatus.kRunning) els.sensorState.textContent = 'Live rPPG';
+            else if (status === ProcessingStatus.kStarting) els.sensorState.textContent = 'Calibrating';
+            else if (status === ProcessingStatus.kError) els.sensorState.textContent = 'Error';
+        });
+
+        sdk.on('validationStatus', (code, _ts, hint) => {
+            if (code === ValidationCode.kOk) els.sensorState.textContent = 'Tracking';
+            else if (hint) els.sensorState.textContent = hint.slice(0, 28);
+        });
+
+        sdk.on('frameSentThrough', (sent) => {
+            if (!sent) return;
+            const now = performance.now();
+            state.fpsMarks.push(now);
+            while (state.fpsMarks.length > 0 && now - state.fpsMarks[0] > 2000) state.fpsMarks.shift();
+            if (state.fpsMarks.length >= 2) {
+                const sec = (now - state.fpsMarks[0]) / 1000;
+                if (sec > 0.25) els.mFps.textContent = String(Math.round((state.fpsMarks.length - 1) / sec));
+            }
+        });
+
+        sdk.on('metrics', (buf) => {
+            try {
+                const m = decodeMetrics(buf);
+                if (Array.isArray(m.breathing?.rate) && m.breathing.rate.length > 0) {
+                    const v = m.breathing.rate[m.breathing.rate.length - 1].value;
+                    if (Number.isFinite(v)) {
+                        state.latestBr = v;
+                        state.brHistory.push(v);
+                        if (state.brHistory.length > 180) state.brHistory.shift();
+                    }
+                }
+                if (Array.isArray(m.breathing?.upperTrace)) {
+                    for (const item of m.breathing.upperTrace) {
+                        if (Number.isFinite(item.value)) {
+                            state.waveHistory.push(item.value);
+                            if (state.waveHistory.length > 96) state.waveHistory.shift();
+                        }
+                    }
+                    drawStudioWave();
+                }
+                if (Array.isArray(m.cardio?.pulseRate) && m.cardio.pulseRate.length > 0) {
+                    const hr = m.cardio.pulseRate[m.cardio.pulseRate.length - 1].value;
+                    if (Number.isFinite(hr)) state.latestHr = hr;
+                }
+                updateAdaptation();
+            } catch {}
+        });
+
+        sdk.on('error', (_code, msg) => {
+            showNotice(`Presage error: ${msg}`);
+            stopSession(false);
+        });
+
+        sdk.useMediaStream(stream);
+        await sdk.start();
         startTempoLoop();
-        state.clockTimer = setInterval(() => {
-            const left = Math.max(0, (state.sessionEndMs - Date.now()) / 1000);
-            const pct = Math.round(Math.max(0, Math.min(100, ((totalSec - left) / totalSec) * 100)));
-            els.studioProgressFill.style.width = `${pct}%`;
-            els.studioProgressLabel.textContent = `Session progress: ${pct}%`;
-            els.sessionClock.textContent = fmtTime(left);
-            if (left <= 0) stopCamera(true);
-        }, 250);
+        startClock();
     } catch (err) {
+        stopSdkSafe();
+        stopStreamSafe();
         state.running = false;
-        els.startBtn.disabled = false;
-        els.stopBtn.disabled = true;
-        els.labCamBtn.textContent = 'Start Camera';
+        state.isDemo = false;
+        updateEngineChip();
+        setRunningButtons(false);
         els.sensorState.textContent = 'Unavailable';
-        showNotice(`Camera unavailable: ${err.message}. Pulse Drift, Body Lab, and Coach remain fully usable.`);
+        showNotice(`Live sensing could not start: ${err.message}. Check your Presage key or click Try Demo Mode.`);
     }
 }
 
-function stopCamera(showReport = false) {
+function stopSession(showReport = false) {
     const wasRunning = state.running;
+    const wasDemo = state.isDemo;
+    const st = computeSteadiness(state.brHistory);
+    const hrSnap = state.latestHr;
+
     state.running = false;
+    state.isDemo = false;
     stopTempoLoop();
     if (state.clockTimer) {
         clearInterval(state.clockTimer);
         state.clockTimer = null;
     }
-    if (state.opticalTimer) {
-        clearInterval(state.opticalTimer);
-        state.opticalTimer = null;
+    if (state.demoTimer) {
+        clearInterval(state.demoTimer);
+        state.demoTimer = null;
     }
-    if (state.sdk) {
-        const cur = state.sdk;
-        state.sdk = null;
-        cur.stop().catch(() => {}).finally(() => { try { cur.destroy(); } catch {} });
-    }
-    if (state.stream) {
-        for (const t of state.stream.getTracks()) {
-            try { t.stop(); } catch {}
-        }
-        state.stream = null;
-    }
-    els.preview.srcObject = null;
-    els.camPlaceholder.classList.remove('hidden');
-    els.labPreview.srcObject = null;
-    els.labCamPlaceholder.classList.remove('hidden');
-    els.studioProgressFill.style.width = showReport ? '100%' : '0%';
-    els.studioProgressLabel.textContent = showReport ? 'Session progress: 100%' : 'Session progress: 0%';
-    els.startBtn.disabled = false;
-    els.stopBtn.disabled = true;
-    els.labCamBtn.textContent = 'Start Camera';
-    els.sensorState.textContent = showReport ? 'Complete' : 'Standby';
+    stopSdkSafe();
+    stopStreamSafe();
+    els.studioProgressFill.style.width = showReport && st ? '100%' : '0%';
+    els.studioProgressLabel.textContent = showReport && st ? 'Session progress: 100%' : 'Session progress: 0%';
+    els.sensorState.textContent = showReport && st ? 'Complete' : 'Standby';
+    setRunningButtons(false);
+    updateEngineChip();
 
     if (wasRunning && showReport) {
-        const st = computeSteadiness();
-        const report = saveJournalReport({
-            title: `Studio | ${state.preset === 'reset' ? 'Quick Reset' : state.preset === 'sprint' ? 'Calm Sprint' : 'Deep Reading'}`,
-            kind: 'Breathing & Focus Session',
-            summary: st ? `Avg ${st.avg.toFixed(1)} BR/m · Steadiness ${st.score}` : 'Session completed',
-            score: st ? st.score : 65,
-            metrics: [
-                { label: 'Avg Cadence', value: st ? `${st.avg.toFixed(1)} BR/m` : 'Pending' },
-                { label: 'Steadiness', value: st ? `${st.score}/100` : 'Pending' },
-                { label: 'Blinks', value: String(state.blinkCount) },
-            ],
-            findings: [
-                `Detected mood state: ${state.mood}.`,
-                state.latestHr != null ? `Latest pulse: ${state.latestHr.toFixed(0)} BPM.` : 'Pulse requires Presage mode in bright lighting.',
-                `Blink count during session: ${state.blinkCount}.`,
-            ],
-            advice: st && st.avg > 19
-                ? 'Breathing stayed elevated. Try 2 minutes of 4s inhale / 6s exhale and step away from the screen briefly.'
-                : 'Steady rhythm recorded. Good condition for focused work or reading.',
-        });
+        const presetLabel = state.preset === 'reset' ? 'Quick Reset' : state.preset === 'sprint' ? 'Calm Sprint' : 'Deep Reading';
+        const report = saveJournalReport(buildStudioReport(presetLabel, st, hrSnap, wasDemo));
         openReport(report);
     }
-}
 
-function rgbToLab(r, g, b) {
-    const lin = (c) => {
-        const v = c / 255;
-        return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92;
-    };
-    const rl = lin(r);
-    const gl = lin(g);
-    const bl = lin(b);
-    const x = (rl * 0.4124 + gl * 0.3576 + bl * 0.1805) / 0.95047;
-    const y = (rl * 0.2126 + gl * 0.7152 + bl * 0.0722);
-    const z = (rl * 0.0193 + gl * 0.1192 + bl * 0.9505) / 1.08883;
-    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
-    const fx = f(x);
-    const fy = f(y);
-    const fz = f(z);
-    return { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
-}
-
-function samplePatch(ctx, x, y, w, h) {
-    const data = ctx.getImageData(x, y, w, h).data;
-    let r = 0;
-    let g = 0;
-    let b = 0;
-    let lumaSum = 0;
-    let redRatioSum = 0;
-    const n = w * h;
-    for (let i = 0; i < data.length; i += 4) {
-        r += data[i];
-        g += data[i + 1];
-        b += data[i + 2];
-        lumaSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-        redRatioSum += (data[i] + 1) / (data[i + 1] + 1);
-    }
-    return { r: r / n, g: g / n, b: b / n, luma: lumaSum / n, redRatio: redRatioSum / n, data, w, h };
-}
-
-function setLabProgress(pct, text) {
-    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-    els.labProgressFill.style.width = `${clamped}%`;
-    els.labProgressPct.textContent = `${clamped}%`;
-    if (text) els.labProgressText.textContent = text;
-}
-
-async function runOpticalScan() {
-    if (state.scanRunning) return;
-    state.scanRunning = true;
-    els.labScanBtn.disabled = true;
-    showNotice('');
-
-    try {
-        if (!state.running) {
-            setLabProgress(10, 'Starting camera for optical scan...');
-            await startCamera();
-        }
-        const waitStart = Date.now();
-        while (state.running && (!els.preview.videoWidth || !els.preview.videoHeight) && Date.now() - waitStart < 3000) {
-            await new Promise((r) => setTimeout(r, 120));
-        }
-        const video = els.preview;
-        if (!video || !video.videoWidth) {
-            setLabProgress(0, 'Camera unavailable. Check camera access and try again.');
-            return;
-        }
-
-        const steps = [
-            { pct: 25, msg: 'Checking eye brightness and blink rate...' },
-            { pct: 55, msg: 'Sampling skin tone (ITA°) and texture smoothness...' },
-            { pct: 82, msg: 'Measuring hair coverage and head symmetry...' },
-            { pct: 100, msg: 'Scan complete. Opening After Activity Report...' },
-        ];
-        for (const step of steps) {
-            setLabProgress(step.pct, step.msg);
-            await new Promise((r) => setTimeout(r, 550));
-        }
-
-        const cw = 192;
-        const ch = 144;
-        const canvas = document.createElement('canvas');
-        canvas.width = cw;
-        canvas.height = ch;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(video, 0, 0, cw, ch);
-
-        const eyeBand = samplePatch(ctx, 60, 44, 72, 18);
-        const skin = samplePatch(ctx, 68, 64, 56, 36);
-        const crown = samplePatch(ctx, 56, 8, 80, 26);
-        const jaw = samplePatch(ctx, 68, 102, 56, 26);
-        const leftHalf = samplePatch(ctx, 48, 36, 48, 72);
-        const rightHalf = samplePatch(ctx, 96, 36, 48, 72);
-
-        const lab = rgbToLab(skin.r, skin.g, skin.b);
-        const ita = Math.atan2(lab.L - 50, lab.b || 0.01) * (180 / Math.PI);
-        const skinTone = ita > 55 ? 'Very Light' : ita > 41 ? 'Light' : ita > 28 ? 'Intermediate' : ita > 10 ? 'Tan' : ita > -30 ? 'Brown' : 'Deep';
-        const melaninPct = Math.round(Math.max(8, Math.min(95, 100 - lab.L)));
-
-        const aVals = [];
-        for (let i = 0; i < skin.data.length; i += 4) {
-            const px = rgbToLab(skin.data[i], skin.data[i + 1], skin.data[i + 2]);
-            aVals.push(px.a);
-        }
-        const medA = aVals.slice().sort((x, y) => x - y)[Math.floor(aVals.length / 2)] || lab.a;
-        let redClusters = 0;
-        for (const a of aVals) {
-            if (a - medA > 7.5) redClusters += 1;
-        }
-        const blemishPct = Math.round((redClusters / aVals.length) * 1000) / 10;
-
-        let gradSum = 0;
-        for (let y = 1; y < skin.h - 1; y++) {
-            for (let x = 1; x < skin.w - 1; x++) {
-                const idx = (y * skin.w + x) * 4;
-                const gx = Math.abs(skin.data[idx + 4] - skin.data[idx - 4]);
-                const gy = Math.abs(skin.data[idx + skin.w * 4] - skin.data[idx - skin.w * 4]);
-                gradSum += gx + gy;
-            }
-        }
-        const avgGrad = gradSum / ((skin.w - 2) * (skin.h - 2));
-        const smoothness = Math.round(Math.max(15, Math.min(98, 100 - avgGrad * 1.15)));
-        const textureLabel = smoothness >= 75 ? 'Clear / Smooth' : smoothness >= 55 ? 'Balanced' : 'Textured / Rough';
-
-        const eyeTone = eyeBand.luma < 65 ? 'Shadowed' : eyeBand.luma > 180 ? 'High glare' : eyeBand.luma > 130 ? 'Light / Bright' : 'Medium / Deep';
-        const vesselHint = eyeBand.redRatio > 1.28 ? 'Elevated redness' : eyeBand.redRatio > 1.14 ? 'Mild redness' : 'Low redness';
-        const mins = state.startedAtMs > 0 ? Math.max(0.1, (Date.now() - state.startedAtMs) / 60000) : 0.25;
-        const blinkRate = Math.round(state.blinkCount / mins);
-        const eyeReport = blinkRate < 8 ? 'Dry eye break suggested' : vesselHint === 'Elevated redness' ? 'Rest & check lighting' : 'Comfortable appearance';
-
-        const hairThreshold = skin.luma * 0.68;
-        const darkRatio = (patch) => {
-            let dark = 0;
-            for (let i = 0; i < patch.data.length; i += 4) {
-                const l = 0.299 * patch.data[i] + 0.587 * patch.data[i + 1] + 0.114 * patch.data[i + 2];
-                if (l < hairThreshold) dark += 1;
-            }
-            return Math.round((dark / (patch.w * patch.h)) * 100);
-        };
-
-        const headHairPct = darkRatio(crown);
-        const browHairPct = darkRatio(eyeBand);
-        const jawHairPct = darkRatio(jaw);
-        const hairColor = crown.luma < 52 ? 'Black / Deep' : crown.luma < 95 ? 'Dark Brown' : crown.luma < 145 ? 'Medium / Warm' : 'Light / Gray';
-        const hairLength = jawHairPct > 45 && crown.luma < skin.luma * 0.8 ? 'Long / Full' : headHairPct > 35 ? 'Short to Medium' : 'Short / Receding view';
-
-        const symDiff = Math.abs(leftHalf.luma - rightHalf.luma);
-        const symmetryPct = Math.round(Math.max(55, Math.min(99, 100 - symDiff * 0.9)));
-        const headShape = symmetryPct >= 88 ? 'Balanced / Oval' : symDiff > 18 ? 'Tilted / Uneven light' : 'Slightly asymmetric';
-
-        const bmiVal = state.bodyMetrics?.bmi || null;
-        const headFatHint = bmiVal == null
-            ? 'Enter Body Lab height & weight for context'
-            : bmiVal < 18.5
-                ? 'Low overall body mass'
-                : bmiVal < 25
-                    ? 'Typical healthy range'
-                    : 'General fat loss & low sodium habits help';
-
-        updateBlinkUi();
-        els.labEyeColor.textContent = eyeTone;
-        els.labVessel.textContent = vesselHint;
-        els.labEyeReport.textContent = eyeReport;
-        els.labSkinTone.textContent = `${skinTone} (${Math.round(ita)}°)`;
-        els.labMelanin.textContent = `${melaninPct}% est.`;
-        els.labAcne.textContent = `${blemishPct}% redness`;
-        els.labTexture.textContent = `${textureLabel} (${smoothness}%)`;
-        els.labSkinRec.textContent = blemishPct > 12
-            ? 'Higher visual redness detected. Use gentle cleansing, hydration, and consult a dermatologist if persistent.'
-            : 'Moderate/even appearance under current light. Daily SPF and hydration support clarity.';
-
-        els.labHairTone.textContent = `${hairColor} · ${hairLength}`;
-        els.labHairDist.textContent = `${headHairPct}% / ${browHairPct}% / ${jawHairPct}%`;
-        els.labHeadSym.textContent = `${headShape} (${symmetryPct}%)`;
-        els.labHeadFat.textContent = headFatHint;
-        els.labHairNote.textContent = 'DNA and genetic material cannot be detected from a webcam (requires lab testing). Facial fullness reflects hydration, sleep, genetics, and overall body fat.';
-
-        state.lastScan = { skinTone, melaninPct, blemishPct, smoothness, textureLabel, eyeTone, vesselHint, eyeReport, hairColor, symmetryPct, headHairPct, browHairPct, jawHairPct };
-
-        const report = saveJournalReport({
-            title: 'Camera Lab | Optical Scan',
-            kind: 'Eye, Skin & Hair Wellness Check',
-            summary: `Skin ${smoothness}% smooth · Eye ${vesselHint} · Sym ${symmetryPct}%`,
-            score: Math.round((smoothness + symmetryPct) / 2),
-            metrics: [
-                { label: 'Blinks / Rate', value: `${state.blinkCount} (${blinkRate}/m)` },
-                { label: 'Skin Smoothness', value: `${smoothness}%` },
-                { label: 'Melanin Est.', value: `${melaninPct}%` },
-                { label: 'Redness Proxy', value: `${blemishPct}%` },
-                { label: 'Symmetry', value: `${symmetryPct}%` },
-                { label: 'Hair Shade', value: hairColor },
-            ],
-            findings: [
-                `Eye: ${eyeTone}, ${vesselHint}. ${eyeReport}.`,
-                `Skin: ${skinTone} (ITA° ${Math.round(ita)}), ${textureLabel}, ${blemishPct}% localized redness clusters.`,
-                `Hair coverage est.: Head ${headHairPct}%, Brow ${browHairPct}%, Jaw ${jawHairPct}%. Shape: ${headShape}.`,
-                'Genetics/DNA in hair and clinical head fat % cannot be measured by an RGB webcam; lab testing is required.',
-            ],
-            advice: 'Use even front lighting, follow the 20/20/20 eye rest rule, hydrate well, wear daily SPF, and consult a licensed doctor or dermatologist for any real medical concern.',
-        });
-        openReport(report);
-    } finally {
-        state.scanRunning = false;
-        els.labScanBtn.disabled = false;
-    }
-}
-
-function calculateBody(openAfter = true) {
-    const h = Number(els.bHeight.value);
-    const w = Number(els.bWeight.value);
-    const age = Number(els.bAge.value);
-    const sex = els.bSex.value;
-    const act = Number(els.bActivity.value);
-    if (!Number.isFinite(h) || !Number.isFinite(w) || !Number.isFinite(age) || h < 100 || w < 25) return;
-
-    const bmr = Math.round(10 * w + 6.25 * h - 5 * age + (sex === 'male' ? 5 : -161));
-    const tdee = Math.round(bmr * act);
-    const hm = h / 100;
-    const bmi = w / (hm * hm);
-    const bmiCat = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Healthy range' : bmi < 30 ? 'Overweight' : 'Higher range';
-    const waterL = (w * 0.035).toFixed(1);
-    const minW = (18.5 * hm * hm).toFixed(1);
-    const maxW = (24.9 * hm * hm).toFixed(1);
-    const pG = Math.round((tdee * 0.3) / 4);
-    const cG = Math.round((tdee * 0.4) / 4);
-    const fG = Math.round((tdee * 0.3) / 9);
-    const maxHr = Math.max(120, Math.round(220 - age));
-    const z2Low = Math.round(maxHr * 0.6);
-    const z2High = Math.round(maxHr * 0.7);
-
-    els.rBmr.textContent = String(bmr);
-    els.rTdee.textContent = String(tdee);
-    els.rBmi.textContent = bmi.toFixed(1);
-    els.rBmiCat.textContent = bmiCat;
-    els.rWater.textContent = waterL;
-    els.rRange.textContent = `${minW} to ${maxW} kg`;
-    els.rMacros.textContent = `${pG}g / ${cG}g / ${fG}g`;
-    els.rMaxHr.textContent = `${maxHr} bpm`;
-    els.rZone2.textContent = `${z2Low} to ${z2High} bpm`;
-
-    const tip = bmi >= 25
-        ? `A gentle daily calorie deficit (around ${tdee - 350} kcal), lower sodium, ${waterL} L water, quality sleep, and regular zone 2 cardio (${z2Low} to ${z2High} bpm) help reduce overall body fat and facial puffiness safely.`
-        : `Maintenance sits near ${tdee} kcal/day with ${waterL} L water. Balance protein, sleep, and steady movement for healthy energy and skin clarity.`;
-    els.rTip.textContent = tip;
-
-    state.bodyMetrics = { h, w, age, sex, act, bmr, tdee, bmi, bmiCat, waterL, maxHr, z2Low, z2High };
-    try {
-        localStorage.setItem(BODY_KEY, JSON.stringify({ h, w, age, sex, act }));
-    } catch {}
-
-    if (openAfter) {
-        const report = saveJournalReport({
-            title: 'Body Lab | Energy Snapshot',
-            kind: 'BMR, BMI & Heart Rate Zones',
-            summary: `BMR ${bmr} · TDEE ${tdee} · BMI ${bmi.toFixed(1)}`,
-            score: bmi >= 18.5 && bmi < 25 ? 92 : 76,
-            metrics: [
-                { label: 'BMR', value: `${bmr} kcal` },
-                { label: 'TDEE', value: `${tdee} kcal` },
-                { label: 'BMI', value: `${bmi.toFixed(1)}` },
-                { label: 'Water', value: `${waterL} L` },
-                { label: 'Max HR', value: `${maxHr} bpm` },
-                { label: 'Fat Burn Zone', value: `${z2Low} to ${z2High}` },
-            ],
-            findings: [
-                `BMI category: ${bmiCat}. Healthy weight range for ${h} cm: ${minW} to ${maxW} kg.`,
-                `Suggested balanced daily macros: ${pG}g protein, ${cG}g carbs, ${fG}g fats.`,
-            ],
-            advice: tip,
-        });
-        openReport(report);
-    }
+    resetLiveMetrics();
 }
 
 function syncDriftCanvasSize() {
     const c = els.gameCanvas;
     const rect = c.getBoundingClientRect();
     const tw = Math.max(320, Math.round(rect.width || 960));
-    const th = Math.max(260, Math.round(rect.height || 380));
+    const th = Math.max(260, Math.round(rect.height || 390));
     if (c.width !== tw || c.height !== th) {
         c.width = tw;
         c.height = th;
@@ -1071,10 +712,10 @@ function drawDriftIdle() {
     ctx.fillStyle = '#1860a8';
     ctx.font = 'bold 24px "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Press Play 45s Round', w / 2, h / 2 - 8);
+    ctx.fillText('Press Play 45s Round', w / 2, h / 2 - 10);
     ctx.fillStyle = '#556c85';
     ctx.font = '14px "Segoe UI", sans-serif';
-    ctx.fillText('Catch blue orbs. Dodge red spikes. Calm breath widens your collector.', w / 2, h / 2 + 20);
+    ctx.fillText('Breathing cadence widens your paddle. Pulse rate drives orb speed and wave rhythm.', w / 2, h / 2 + 20);
 }
 
 function startDriftGame() {
@@ -1099,22 +740,21 @@ function startDriftGame() {
         if (!g.active) return;
         const dt = Math.min(0.05, Math.max(0.008, (now - g.lastFrameMs) / 1000));
         g.lastFrameMs = now;
-        const calmBonus = state.mood === 'Settled' ? 1.25 : state.mood === 'Focused' ? 1.05 : 0.85;
-        const speed = state.mood === 'Restless' ? 1.25 : 0.92;
+        const params = computeDriftParams(state.mood, state.latestHr);
 
         if (g.keys.left) g.paddleX -= 480 * dt;
         if (g.keys.right) g.paddleX += 480 * dt;
-        const paddleW = Math.round(96 * calmBonus);
+        const paddleW = params.paddleWidth;
         g.paddleX = Math.max(paddleW / 2, Math.min(els.gameCanvas.width - paddleW / 2, g.paddleX));
 
-        if (g.lastSpawnMs === 0 || now - g.lastSpawnMs > (state.mood === 'Restless' ? 620 : 760)) {
+        if (g.lastSpawnMs === 0 || now - g.lastSpawnMs > params.spawnGapMs) {
             g.lastSpawnMs = now;
             const bad = Math.random() < 0.24;
             g.orbs.push({
                 x: 32 + Math.random() * (els.gameCanvas.width - 64),
                 y: 26,
-                r: bad ? 12 : 14 * calmBonus,
-                vy: (130 + Math.random() * 85) * speed,
+                r: bad ? 12 : params.orbRadius,
+                vy: (130 + Math.random() * 80) * params.orbSpeedFactor,
                 bad,
             });
         }
@@ -1125,11 +765,11 @@ function startDriftGame() {
         const h = c.height;
         ctx.clearRect(0, 0, w, h);
 
-        ctx.strokeStyle = 'rgba(24, 96, 168, 0.12)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(24, 96, 168, 0.16)';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        for (let x = 0; x <= w; x += 24) {
-            const y = h - 90 + Math.sin(now / 900 + x / 110) * 14;
+        for (let x = 0; x <= w; x += 20) {
+            const y = h - 92 + Math.sin(now * 0.002 + x * params.waveFreq) * params.waveAmp;
             if (x === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
         }
@@ -1153,7 +793,7 @@ function startDriftGame() {
                     g.score = Math.max(0, g.score - 15);
                 } else {
                     g.streak += 1;
-                    g.mult = Math.min(5, 1 + Math.floor(g.streak / 3) + (state.mood === 'Settled' ? 1 : 0));
+                    g.mult = Math.min(5, 1 + Math.floor(g.streak / 3) + params.multBonus);
                     g.score += 10 * g.mult;
                 }
                 g.orbs.splice(i, 1);
@@ -1164,16 +804,29 @@ function startDriftGame() {
             }
         }
 
+        const pulseGlow = params.pulseRateHz > 0
+            ? 0.25 + 0.35 * Math.pow(0.5 + 0.5 * Math.sin(now * 0.001 * Math.PI * 2 * params.pulseRateHz), 2)
+            : 0;
+        if (pulseGlow > 0) {
+            ctx.strokeStyle = `rgba(24, 96, 168, ${pulseGlow.toFixed(2)})`;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.roundRect(left - 4, py - 4, paddleW + 8, 21, 10);
+            ctx.stroke();
+        }
+
         ctx.fillStyle = '#102a43';
         ctx.beginPath();
         ctx.roundRect(left, py, paddleW, 13, 7);
         ctx.fill();
 
         const leftSec = Math.max(0, (g.endsAtMs - Date.now()) / 1000);
+        const hrLabel = Number.isFinite(state.latestHr) ? `${Math.round(state.latestHr)} BPM` : 'No Pulse';
+        const modeLabel = state.isDemo ? 'DEMO' : state.running ? 'PRESAGE' : 'MANUAL';
         ctx.fillStyle = '#556c85';
-        ctx.font = 'bold 14px Consolas, monospace';
+        ctx.font = 'bold 13px Consolas, monospace';
         ctx.textAlign = 'left';
-        ctx.fillText(`TIME ${fmtTime(leftSec)}   STATE ${state.mood.toUpperCase()}`, 16, 26);
+        ctx.fillText(`TIME ${fmtTime(leftSec)}   MODE ${modeLabel}   STATE ${state.mood.toUpperCase()}   PULSE ${hrLabel}`, 16, 26);
 
         if (leftSec <= 0) {
             stopDriftGame(true);
@@ -1201,9 +854,10 @@ function stopDriftGame(saveReport = false) {
             localStorage.setItem(BEST_KEY, String(g.best));
         }
         els.gameBest.textContent = String(g.best);
+        const sourceLabel = state.isDemo ? 'Demo Mode (Simulated)' : state.running ? 'Live Presage' : 'Manual (No Sensor)';
         const report = saveJournalReport({
             title: 'Pulse Drift | Game Round',
-            kind: 'Bio Responsive Reflex Game',
+            kind: sourceLabel,
             summary: `Score ${g.score} · Best ${g.best} · ${state.mood}`,
             score: Math.min(100, Math.round((g.score / Math.max(100, g.best)) * 100)),
             metrics: [
@@ -1212,10 +866,13 @@ function stopDriftGame(saveReport = false) {
                 { label: 'Breath State', value: state.mood },
             ],
             findings: [
-                `Round completed in ${state.mood} state.`,
-                `Final combo multiplier reached x${g.mult}.`,
+                `Signal source: ${sourceLabel}.`,
+                `Latest pulse: ${Number.isFinite(state.latestHr) ? `${Math.round(state.latestHr)} BPM` : 'No pulse data'}.`,
+                `Combo multiplier reached x${g.mult}.`,
             ],
-            advice: 'Keep your camera active during Studio mode before playing so calm breathing widens your collector and unlocks higher multipliers.',
+            advice: state.running
+                ? 'Keep exhales calm to widen your collector while pulse rate sets wave speed.'
+                : 'Start Live Camera (Presage) or Demo Mode before playing so breathing and pulse drive gameplay.',
         });
         openReport(report);
     }
@@ -1224,23 +881,21 @@ function stopDriftGame(saveReport = false) {
 
 function buildCoachReply(question) {
     const q = question.toLowerCase();
-    const st = computeSteadiness();
-    const bm = state.bodyMetrics;
-    if (q.includes('fat') || q.includes('face') || q.includes('fullness') || q.includes('bmr')) {
-        if (bm) {
-            return `Your resting BMR is ${bm.bmr} kcal/day (TDEE ${bm.tdee} kcal, BMI ${bm.bmi.toFixed(1)}). You cannot spot reduce fat only from the face, so combine a mild calorie deficit, lower sodium, ${bm.waterL} L water/day, consistent sleep, and zone 2 cardio (${bm.z2Low} to ${bm.z2High} bpm).`;
-        }
-        return 'Open Body Lab and enter your height and weight first to unlock your exact BMR, TDEE, and fat burn heart rate zone.';
+    const st = computeSteadiness(state.brHistory);
+    if (q.includes('game') || q.includes('how') || q.includes('pulse')) {
+        return 'Breathing cadence widens your Pulse Drift paddle and adds a multiplier bonus when you stay Settled. Live pulse rate drives the wave frequency, orb drop speed, and collector glow.';
     }
-    if (q.includes('eye') || q.includes('skin') || q.includes('hair')) {
-        return state.lastScan
-            ? `Last Camera Lab scan showed skin smoothness ${state.lastScan.smoothness}%, redness proxy ${state.lastScan.blemishPct}%, and eye redness "${state.lastScan.vesselHint}". Follow the 20/20/20 eye rest rule, hydrate, use daily SPF, and consult a doctor for persistent symptoms.`
-            : 'Open Camera Lab, start your camera in bright even light, and click Scan Eye, Skin & Hair to get wellness hints.';
+    if (q.includes('pacing') || q.includes('calm') || q.includes('tip')) {
+        return 'Sit comfortably with your shoulders relaxed. Breathe in gently for 4 seconds and ease out slowly for 6 seconds to settle your rhythm.';
     }
     if (st) {
-        return `Your latest cadence averages ${st.avg.toFixed(1)} BR/min (steadiness ${st.score}/100, ${state.mood}). ${st.avg <= 16 ? 'Well settled for deep focus.' : 'Try 4s inhale / 6s exhale for 2 minutes to ease down.'}`;
+        return `Latest cadence averages ${st.avg.toFixed(1)} BR/min (steadiness ${st.score}/100, ${state.mood}${state.isDemo ? ', simulated demo' : ''}).${Number.isFinite(state.latestHr) ? ` Pulse is ${Math.round(state.latestHr)} BPM.` : ''}`;
     }
-    return 'BioDrift runs offline with zero API keys. Run Studio, Camera Lab, Body Lab, or Pulse Drift to generate an After-Activity Report I can review with you.';
+    const last = loadJournal()[0];
+    if (last) {
+        return `Last report: ${last.title} (${last.summary}). Run Start Live Camera or Try Demo Mode to gather fresh data.`;
+    }
+    return 'Connect your Presage API key using the top chip to stream real breathing and pulse metrics, or click Try Demo Mode to test Pulse Drift right away.';
 }
 
 function appendBubble(role, text, meta = '') {
@@ -1262,7 +917,8 @@ async function handleCoach(prompt) {
     if (!clean) return;
     appendBubble('user', clean);
     els.coachInput.value = '';
-    const context = `mood=${state.mood}, best_game=${state.game.best}, bmr=${state.bodyMetrics?.bmr || 'n/a'}, scan=${state.lastScan?.textureLabel || 'n/a'}`;
+    const st = computeSteadiness(state.brHistory);
+    const context = `mood=${state.mood}, avgBr=${st ? st.avg.toFixed(1) : 'none'}, hr=${Number.isFinite(state.latestHr) ? Math.round(state.latestHr) : 'none'}, best_game=${state.game.best}, demo=${state.isDemo}`;
     try {
         const res = await window.biodrift.askCoach({ prompt: clean, context });
         if (res?.text) {
@@ -1270,7 +926,7 @@ async function handleCoach(prompt) {
             return;
         }
     } catch {}
-    appendBubble('bot', buildCoachReply(clean), 'Built-in Local Coach');
+    appendBubble('bot', buildCoachReply(clean), 'Built in Coach');
 }
 
 function buildCsv() {
@@ -1282,10 +938,38 @@ function buildCsv() {
     return rows.join('\n');
 }
 
+function openSettingsModal() {
+    els.settingsKeyInput.value = state.apiKey || '';
+    if (state.envPaths.length > 0) {
+        els.settingsEnvPaths.textContent = `Also reads PRESAGE_API_KEY from environment or: ${state.envPaths.join('  |  ')}`;
+    }
+    els.settingsModal.classList.remove('hidden');
+}
+
 els.disclaimerAcceptBtn.addEventListener('click', () => {
     if (els.skipDisclaimerCheck.checked) localStorage.setItem(SKIP_NOTICE_KEY, '1');
     els.disclaimerModal.classList.add('hidden');
 });
+els.engineChip.addEventListener('click', openSettingsModal);
+els.settingsCloseBtn.addEventListener('click', () => els.settingsModal.classList.add('hidden'));
+els.settingsSaveBtn.addEventListener('click', async () => {
+    const key = els.settingsKeyInput.value.trim();
+    const res = await window.biodrift.saveApiKey(key);
+    state.apiKey = key;
+    state.hasPresage = Boolean(res?.hasPresage);
+    updateEngineChip();
+    els.settingsModal.classList.add('hidden');
+    showNotice(state.hasPresage ? 'Presage API key saved locally. Click Start Live Camera to begin.' : 'Presage key cleared.');
+});
+els.settingsClearBtn.addEventListener('click', async () => {
+    els.settingsKeyInput.value = '';
+    await window.biodrift.saveApiKey('');
+    state.apiKey = '';
+    state.hasPresage = false;
+    updateEngineChip();
+    showNotice('Presage key cleared.');
+});
+
 els.helpBtn.addEventListener('click', () => els.helpModal.classList.remove('hidden'));
 els.helpCloseBtn.addEventListener('click', () => els.helpModal.classList.add('hidden'));
 els.reportCloseBtn.addEventListener('click', () => els.reportModal.classList.add('hidden'));
@@ -1298,30 +982,12 @@ els.reportCopyBtn.addEventListener('click', () => {
 
 els.tabs.forEach((btn) => btn.addEventListener('click', () => setActiveTab(btn.dataset.tab)));
 els.presetBtns.forEach((btn) => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
-els.startBtn.addEventListener('click', startCamera);
-els.stopBtn.addEventListener('click', () => stopCamera(true));
-els.labCamBtn.addEventListener('click', () => {
-    if (state.running) {
-        stopCamera(false);
-    } else {
-        runOpticalScan();
-    }
-});
-els.labScanBtn.addEventListener('click', runOpticalScan);
+els.startBtn.addEventListener('click', startLivePresage);
+els.stopBtn.addEventListener('click', () => stopSession(true));
+els.gameCamBtn.addEventListener('click', startLivePresage);
+els.gameDemoBtn.addEventListener('click', startDemoMode);
 els.gameStartBtn.addEventListener('click', startDriftGame);
 els.gameStopBtn.addEventListener('click', () => stopDriftGame(true));
-els.bodyForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    calculateBody(true);
-});
-els.bodyResetBtn.addEventListener('click', () => {
-    els.bHeight.value = '172';
-    els.bWeight.value = '68';
-    els.bAge.value = '23';
-    els.bSex.value = 'male';
-    els.bActivity.value = '1.55';
-    calculateBody(false);
-});
 els.coachForm.addEventListener('submit', (e) => {
     e.preventDefault();
     handleCoach(els.coachInput.value);
@@ -1346,6 +1012,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         els.helpModal.classList.add('hidden');
         els.reportModal.classList.add('hidden');
+        els.settingsModal.classList.add('hidden');
     }
     if (e.key === 'ArrowLeft') state.game.keys.left = true;
     if (e.key === 'ArrowRight') state.game.keys.right = true;
@@ -1355,7 +1022,7 @@ window.addEventListener('keyup', (e) => {
     if (e.key === 'ArrowRight') state.game.keys.right = false;
 });
 window.addEventListener('beforeunload', () => {
-    stopCamera(false);
+    stopSession(false);
     stopDriftGame(false);
 });
 
@@ -1363,17 +1030,6 @@ async function init() {
     if (localStorage.getItem(SKIP_NOTICE_KEY) === '1') {
         els.disclaimerModal.classList.add('hidden');
     }
-    try {
-        const savedBody = JSON.parse(localStorage.getItem(BODY_KEY) || 'null');
-        if (savedBody) {
-            els.bHeight.value = savedBody.h;
-            els.bWeight.value = savedBody.w;
-            els.bAge.value = savedBody.age;
-            els.bSex.value = savedBody.sex;
-            els.bActivity.value = savedBody.act;
-        }
-    } catch {}
-    calculateBody(false);
     els.gameBest.textContent = String(state.game.best);
     renderJournal();
     drawStudioWave();
@@ -1384,13 +1040,14 @@ async function init() {
     if (window.biodrift) {
         const status = await window.biodrift.getStatus();
         state.hasPresage = Boolean(status?.hasPresage);
+        state.envPaths = Array.isArray(status?.envPaths) ? status.envPaths : [];
         state.apiKey = state.hasPresage ? await window.biodrift.getApiKey() : '';
         state.ollama = status?.ollama || { available: false, model: '' };
-        els.engineChip.textContent = state.hasPresage ? 'Presage Ready' : 'Local Optical';
+        updateEngineChip();
         if (state.ollama.available) {
             els.llmBadge.textContent = `Local LLM · ${state.ollama.model}`;
             els.llmBadge.className = 'chip blue';
-            els.ollamaNote.textContent = `Ollama ready (${state.ollama.model}) · Offline`;
+            els.ollamaNote.textContent = `Ollama ready (${state.ollama.model}) · On device processing`;
         }
     }
 }
