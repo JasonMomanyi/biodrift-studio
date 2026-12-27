@@ -47,12 +47,6 @@ const els = {
     disclaimerModal: $('disclaimer-modal'),
     skipDisclaimerCheck: $('skip-disclaimer-check'),
     disclaimerAcceptBtn: $('disclaimer-accept-btn'),
-    settingsModal: $('settings-modal'),
-    settingsCloseBtn: $('settings-close-btn'),
-    settingsKeyInput: $('settings-key-input'),
-    settingsEnvPaths: $('settings-env-paths'),
-    settingsSaveBtn: $('settings-save-btn'),
-    settingsClearBtn: $('settings-clear-btn'),
     helpBtn: $('help-btn'),
     helpModal: $('help-modal'),
     helpCloseBtn: $('help-close-btn'),
@@ -122,7 +116,6 @@ const els = {
 const state = {
     hasPresage: false,
     apiKey: '',
-    envPaths: [],
     ollama: { available: false, model: '' },
     preset: 'reading',
     sdk: null,
@@ -211,13 +204,16 @@ function openReport(report) {
 function updateEngineChip() {
     if (state.isDemo) {
         els.engineChip.textContent = 'Demo Mode (Simulated)';
-        els.engineChip.className = 'chip chip-btn warn';
+        els.engineChip.className = 'chip warn';
     } else if (state.hasPresage) {
         els.engineChip.textContent = state.running ? 'Presage Live' : 'Presage Ready';
-        els.engineChip.className = 'chip chip-btn blue';
+        els.engineChip.className = 'chip blue';
+    } else if (state.ollama?.available) {
+        els.engineChip.textContent = `Ollama · ${state.ollama.model}`;
+        els.engineChip.className = 'chip blue';
     } else {
-        els.engineChip.textContent = 'Setup Presage Key';
-        els.engineChip.className = 'chip chip-btn';
+        els.engineChip.textContent = 'Built in Coach';
+        els.engineChip.className = 'chip';
     }
 }
 
@@ -541,8 +537,7 @@ async function startLivePresage() {
         return;
     }
     if (!state.hasPresage || !state.apiKey) {
-        openSettingsModal();
-        showNotice('Add a Presage API key to stream live breathing and pulse, or click Try Demo Mode to preview.');
+        showNotice('No PRESAGE_API_KEY found in environment or local .env file. Click Try Demo Mode to preview.');
         return;
     }
 
@@ -938,36 +933,9 @@ function buildCsv() {
     return rows.join('\n');
 }
 
-function openSettingsModal() {
-    els.settingsKeyInput.value = state.apiKey || '';
-    if (state.envPaths.length > 0) {
-        els.settingsEnvPaths.textContent = `Also reads PRESAGE_API_KEY from environment or: ${state.envPaths.join('  |  ')}`;
-    }
-    els.settingsModal.classList.remove('hidden');
-}
-
 els.disclaimerAcceptBtn.addEventListener('click', () => {
     if (els.skipDisclaimerCheck.checked) localStorage.setItem(SKIP_NOTICE_KEY, '1');
     els.disclaimerModal.classList.add('hidden');
-});
-els.engineChip.addEventListener('click', openSettingsModal);
-els.settingsCloseBtn.addEventListener('click', () => els.settingsModal.classList.add('hidden'));
-els.settingsSaveBtn.addEventListener('click', async () => {
-    const key = els.settingsKeyInput.value.trim();
-    const res = await window.biodrift.saveApiKey(key);
-    state.apiKey = key;
-    state.hasPresage = Boolean(res?.hasPresage);
-    updateEngineChip();
-    els.settingsModal.classList.add('hidden');
-    showNotice(state.hasPresage ? 'Presage API key saved locally. Click Start Live Camera to begin.' : 'Presage key cleared.');
-});
-els.settingsClearBtn.addEventListener('click', async () => {
-    els.settingsKeyInput.value = '';
-    await window.biodrift.saveApiKey('');
-    state.apiKey = '';
-    state.hasPresage = false;
-    updateEngineChip();
-    showNotice('Presage key cleared.');
 });
 
 els.helpBtn.addEventListener('click', () => els.helpModal.classList.remove('hidden'));
@@ -1012,7 +980,6 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         els.helpModal.classList.add('hidden');
         els.reportModal.classList.add('hidden');
-        els.settingsModal.classList.add('hidden');
     }
     if (e.key === 'ArrowLeft') state.game.keys.left = true;
     if (e.key === 'ArrowRight') state.game.keys.right = true;
@@ -1040,7 +1007,6 @@ async function init() {
     if (window.biodrift) {
         const status = await window.biodrift.getStatus();
         state.hasPresage = Boolean(status?.hasPresage);
-        state.envPaths = Array.isArray(status?.envPaths) ? status.envPaths : [];
         state.apiKey = state.hasPresage ? await window.biodrift.getApiKey() : '';
         state.ollama = status?.ollama || { available: false, model: '' };
         updateEngineChip();

@@ -30,28 +30,6 @@
       </div>
     </div>
 
-    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <div class="modal-card">
-        <div class="row-between">
-          <h2 id="settings-title">Presage SmartSpectra Setup</h2>
-          <button id="settings-close-btn" class="icon-btn" type="button" aria-label="Close settings">×</button>
-        </div>
-        <p class="modal-copy">
-          Enter your own free Presage API key from <code>physiology.presagetech.com</code> to enable live breathing and pulse sensing.
-          Your key is stored only on this computer and is never bundled in installers or sent anywhere except Presage for authentication.
-        </p>
-        <label class="field-group">
-          <span>PRESAGE_API_KEY</span>
-          <input id="settings-key-input" class="field-input" type="password" placeholder="Optional: paste your Presage API key" autocomplete="off" />
-        </label>
-        <p id="settings-env-paths" class="micro-copy"></p>
-        <div class="report-actions">
-          <button id="settings-clear-btn" class="btn-outline" type="button">Clear Key</button>
-          <button id="settings-save-btn" class="btn-primary" type="button">Save Key</button>
-        </div>
-      </div>
-    </div>
-
     <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
       <div class="modal-card wide-modal">
         <div class="row-between">
@@ -72,8 +50,8 @@
             <p>Review saved After Activity Reports, export CSV, and ask the built in coach questions. If Ollama is running locally (such as <code>qwen2.5:0.5b</code>), the coach uses it automatically.</p>
           </div>
           <div class="help-item">
-            <strong>4. Setting Your Presage API Key</strong>
-            <p>Click the top status chip to add a key locally, or set <code>PRESAGE_API_KEY</code> in your environment or a local <code>.env</code> file.</p>
+            <strong>4. Local AI &amp; Live Sensor Setup</strong>
+            <p>Install Ollama with a light model such as <code>qwen2.5:0.5b</code> for local AI coaching with zero API keys. For live Presage SmartSpectra sensing, set <code>PRESAGE_API_KEY</code> in your environment or a local gitignored <code>.env</code> file before launching.</p>
           </div>
         </div>
       </div>
@@ -117,7 +95,7 @@
         </nav>
 
         <div class="status-cluster">
-          <button id="engine-chip" class="chip chip-btn" type="button" title="Configure Presage API key">Setup Presage</button>
+          <span id="engine-chip" class="chip">Built in Coach</span>
           <span id="mood-chip" class="chip blue">Standby</span>
           <button id="help-btn" class="help-btn" type="button" title="Instructions" aria-label="Open instructions">?</button>
         </div>

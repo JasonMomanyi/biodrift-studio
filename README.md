@@ -16,12 +16,15 @@ BioDrift is a desktop bio-responsive game and breathing studio built with **Pres
 No API keys are bundled in this repository or in any public installer/APK.
 
 1. Sign up for a free key from the Presage SmartSpectra developer portal.
-2. Provide your key on desktop in **one** of these ways:
-   - **In the app (easiest):** Click the top `Setup Presage Key` button to save your key locally in your OS app data folder (`presage-key.json`). It never blocks launch.
+2. Provide your key silently on desktop (no API-key prompt or popup appears in the UI):
    - **Environment variable:** Set `PRESAGE_API_KEY` before starting the app.
-   - **`.env` file:** Put `PRESAGE_API_KEY=your_key_here` in either:
-     - the project folder (`.env`, gitignored) when running from source, or
+   - **`.env` file (gitignored):** Put `PRESAGE_API_KEY=your_key_here` in either:
+     - the project folder (`.env`) when running from source, or
      - your OS user data folder (`%APPDATA%\BioDrift\.env` on Windows, `~/Library/Application Support/BioDrift/.env` on macOS, `~/.config/BioDrift/.env` on Linux) for packaged installers.
+
+## Local AI Coach (Ollama)
+
+BioDrift uses **Ollama** (optional local small LLM such as `qwen2.5:0.5b` or `llama3.2:1b` on `127.0.0.1:11434`) for the **Coach & Log** assistant with zero API keys. If Ollama is not running, the built-in coach answers automatically. Note that Ollama powers coaching text only; live camera breathing and pulse measurements require the Presage SmartSpectra SDK.
 
 ## Platform Note for Judges
 

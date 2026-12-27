@@ -27,10 +27,6 @@ function getEnvPaths() {
     ];
 }
 
-function getKeyFilePath() {
-    return path.join(app.getPath('userData'), 'presage-key.json');
-}
-
 function readEnvFile(filePath) {
     const values = {};
     try {
@@ -57,26 +53,7 @@ function getPresageKey() {
         const env = readEnvFile(file);
         if (env.PRESAGE_API_KEY) return env.PRESAGE_API_KEY.trim();
     }
-    try {
-        const keyFile = getKeyFilePath();
-        if (fs.existsSync(keyFile)) {
-            const parsed = JSON.parse(fs.readFileSync(keyFile, 'utf8'));
-            if (parsed && typeof parsed.apiKey === 'string') return parsed.apiKey.trim();
-        }
-    } catch {}
     return '';
-}
-
-function savePresageKey(key) {
-    const clean = String(key || '').trim();
-    const keyFile = getKeyFilePath();
-    if (!clean) {
-        try { if (fs.existsSync(keyFile)) fs.unlinkSync(keyFile); } catch {}
-        return { saved: true, hasPresage: false };
-    }
-    fs.mkdirSync(path.dirname(keyFile), { recursive: true });
-    fs.writeFileSync(keyFile, JSON.stringify({ apiKey: clean }), 'utf8');
-    return { saved: true, hasPresage: true };
 }
 
 async function detectOllama() {
@@ -129,12 +106,10 @@ function registerIpc() {
     ipcMain.handle('biodrift:getStatus', async () => {
         const hasPresage = getPresageKey().length > 0;
         const ollama = await detectOllama();
-        return { hasPresage, ollama, envPaths: getEnvPaths() };
+        return { hasPresage, ollama };
     });
 
     ipcMain.handle('biodrift:getApiKey', () => getPresageKey());
-
-    ipcMain.handle('biodrift:saveApiKey', (_event, key) => savePresageKey(key));
 
     ipcMain.handle('biodrift:checkOllama', async () => detectOllama());
 

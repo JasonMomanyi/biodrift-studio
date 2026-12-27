@@ -33,8 +33,8 @@ android {
         applicationId = "com.jason.biodrift"
         minSdk = 28
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
         buildConfigField("String", "PRESAGE_API_KEY", "\"$presageApiKey\"")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
